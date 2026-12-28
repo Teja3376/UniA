@@ -18,7 +18,8 @@ Opens the tested site in Chromium, finds its pages, signs in and runs the checks
 ## Rules to keep
 
 - Safe inspection never clicks or types, except to sign in.
-- Never click a name that matches `DANGEROUS_NAME`, and never submit a form.
+- Never click a name that matches `DANGEROUS_NAME`, in any check, test cases included.
+- The automatic checks never submit a form. Signing in does, and so can a click step that a person wrote.
 - Stay on the environment's own origin.
 - Remove query strings from evidence, and never record traces: they can hold secrets.
 

@@ -10,7 +10,7 @@ All start with `/api/v1`. Input types are in `dto/`; unknown fields are refused.
 |---|---|---|
 | `POST /runs` | `StartRunDto` | Queue a run; a worker picks it up |
 | `GET /organizations/:id/runs` | `ListRunsQueryDto` | List runs, 25 per page, filtered by project, suite or state |
-| `GET /organizations/:id/overview` |  | Totals, daily pass rate and failing checks for the last 1 to 365 days |
+| `GET /organizations/:id/overview` | `days` | Totals, daily pass rate and failing checks for the last 1 to 365 days |
 | `GET /runs/:id` |  | State, live progress and results per module |
 | `GET /runs/:id/results` | `ListResultsQueryDto` | Check results, paged and filtered |
 | `GET /runs/:id/compare` | `CompareQueryDto` | What broke and what was fixed since another run |
@@ -18,6 +18,17 @@ All start with `/api/v1`. Input types are in `dto/`; unknown fields are refused.
 | `POST /runs/:id/auth` | `SubmitAuthDto` | Answer the sign-in pause ({ email, password }) or the code pause ({ otp }) |
 | `POST /runs/:id/modules` | `SelectModulesDto` | Choose at least one module when the run waits for a choice |
 | `POST /runs/:id/cancel` |  | Cancel a run that has not finished |
+
+| Input | Fields (`?` is optional) |
+|---|---|
+| `ListResultsQueryDto` | `status?`, `kind?`, `module?`, `page?`, `limit?` |
+| `RunFileQueryDto` | `path` |
+| `SelectModulesDto` | `modules` |
+| `StartRunDto` | `environmentId`, `suiteId?`, `kinds?`, `modules?`, `maxPages?`, `maxDepth?` |
+| `CiRunDto` | `environmentId`, `suiteId?`, `commitSha?` |
+| `ListRunsQueryDto` | `projectId?`, `suiteId?`, `state?`, `page?`, `limit?` |
+| `CompareQueryDto` | `with?` |
+| `SubmitAuthDto` | `email?`, `password?`, `otp?` |
 
 ## Main code
 

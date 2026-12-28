@@ -21,6 +21,13 @@ All start with `/api/v1`. Input types are in `dto/`; unknown fields are refused.
 | `DELETE /organizations/:id/api-keys/:keyId` |  | Revoke an API key (admin) |
 | `GET /organizations/:id/audit` |  | The latest 200 activity entries (admin) |
 
+| Input | Fields (`?` is optional) |
+|---|---|
+| `NameDto` | `name` |
+| `InviteDto` | `role` |
+| `ChangeRoleDto` | `role` |
+| `AcceptInvitationDto` | `token` |
+
 ## Main code
 
 - `AccessService.organization / project / owned(…, minimumRole)`: 404 for someone outside the workspace, 403 for a role that is too low.

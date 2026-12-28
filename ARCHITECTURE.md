@@ -38,7 +38,7 @@ Rules:
 
 - Controllers only pass requests on. Decisions and queries live in services.
 - Input is checked by class-validator DTOs. The global pipe refuses unknown fields.
-- Every read and write of someone's data goes through `AccessService`.
+- Every read and write of someone's data goes through `AccessService`. The one exception is CI: an API key belongs to a workspace, so `CiService` and `RunsService.forOrganization` compare that workspace directly.
 - A module uses another module's services only when that module exports them. Entities and DTO types may be imported across modules, because the tables are related. There are no repositories or interfaces on top of TypeORM.
 - `common/` and `infra/` never import a feature module.
 - The schema changes only through migrations. Never edit one that has been merged.

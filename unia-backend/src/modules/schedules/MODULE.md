@@ -13,6 +13,11 @@ All start with `/api/v1`. Input types are in `dto/`; unknown fields are refused.
 | `PATCH /schedules/:id` | `UpdateScheduleDto` | Change, pause or resume a schedule (editor) |
 | `DELETE /schedules/:id` |  | Delete a schedule (editor) |
 
+| Input | Fields (`?` is optional) |
+|---|---|
+| `ScheduleDto` | `name`, `environmentId`, `suiteId?`, `frequency`, `weekday?`, `timeOfDay`, `timezone`, `enabled?` |
+| `UpdateScheduleDto` | any field of `ScheduleDto` |
+
 ## Main code
 
 - `SchedulesService`: the routes.

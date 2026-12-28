@@ -8,7 +8,7 @@ All start with `/api/v1`. Input types are in `dto/`; unknown fields are refused.
 
 | Route | Input | What it does |
 |---|---|---|
-| `GET /organizations/:id/projects` |  | List projects with their environments and last runs; archived=true lists archived ones |
+| `GET /organizations/:id/projects` | `archived` | List projects with their environments and last runs; archived=true lists archived ones |
 | `POST /organizations/:id/projects` | `CreateProjectDto` | Create a project with its first environment |
 | `GET /projects/:id` |  | A project with its environments |
 | `PATCH /projects/:id` | `UpdateProjectDto` | Rename or describe a project (editor), archive or restore it (admin) |
@@ -27,6 +27,21 @@ All start with `/api/v1`. Input types are in `dto/`; unknown fields are refused.
 | `POST /suites/:id/cases` | `CaseDto` | Add a test case (editor) |
 | `PATCH /cases/:id` | `UpdateCaseDto` | Change or switch a test case on or off (editor) |
 | `DELETE /cases/:id` |  | Delete a test case (editor) |
+
+| Input | Fields (`?` is optional) |
+|---|---|
+| `EnvironmentSettingsDto` | `safety?`, `excludedPaths?`, `maxPages?`, `maxDepth?` |
+| `CreateEnvironmentDto` | `name`, `type`, `baseUrl`, `authorized`, and those of `EnvironmentSettingsDto` |
+| `UpdateEnvironmentDto` | `name?`, and those of `EnvironmentSettingsDto` |
+| `CreateProjectDto` | `name`, `description?`, `environment` |
+| `UpdateProjectDto` | `name?`, `description?`, `archived?` |
+| `SaveLoginDto` | `email`, `password` |
+| `UpdatePageDto` | `excluded?`, `module?` |
+| `SuiteDto` | `name`, `description?`, `kinds?`, `modules?` |
+| `UpdateSuiteDto` | any field of `SuiteDto` |
+| `TestStepDto` | `action`, `target?`, `value?` |
+| `CaseDto` | `name`, `description?`, `priority?`, `enabled?`, `steps` |
+| `UpdateCaseDto` | any field of `CaseDto` |
 
 ## Main code
 
