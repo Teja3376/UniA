@@ -24,7 +24,7 @@ export class RunsController {
   }
 
   @Get('organizations/:id/runs')
-  @ApiOperation({ summary: 'List runs, 25 per page, filtered by project, environment or state' })
+  @ApiOperation({ summary: 'List runs, 25 per page, filtered by project, suite or state' })
   list(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Query() query: ListRunsQueryDto) {
     return this.runs.list(user, id, query);
   }
