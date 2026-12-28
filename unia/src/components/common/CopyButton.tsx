@@ -17,5 +17,5 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
       toast.error('The browser blocked copying. Select the text and copy it yourself.');
     }
   }
-  return <Button type="button" size="sm" variant="secondary" onClick={() => void copy()}>{copied ? <Check aria-hidden /> : <Copy aria-hidden />}{copied ? 'Copied' : label}</Button>;
+  return <Button type="button" size="sm" variant="outline" onClick={() => void copy()}>{copied ? <Check aria-hidden /> : <Copy aria-hidden />}{copied ? 'Copied' : label}</Button>;
 }

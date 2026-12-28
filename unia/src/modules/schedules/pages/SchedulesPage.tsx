@@ -50,7 +50,7 @@ export function SchedulesPage() {
                   <label className="mr-1 flex items-center gap-2 text-sm"><Switch checked={s.enabled} disabled={!editable || update.isPending} onCheckedChange={(enabled) => update.mutate({ id: s.id, enabled })} />{s.enabled ? 'On' : 'Off'}</label>
                   {editable && (
                     <>
-                      <ScheduleDialog schedule={s} trigger={<Button size="sm" variant="secondary">Edit</Button>} />
+                      <ScheduleDialog schedule={s} trigger={<Button size="sm" variant="outline">Edit</Button>} />
                       <Confirm trigger={<Button size="sm" variant="destructive">Delete</Button>} title={`Delete ${s.name}?`} action="Delete schedule" onConfirm={() => remove.mutate(s.id)}>Runs it already started stay.</Confirm>
                     </>
                   )}

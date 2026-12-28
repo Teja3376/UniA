@@ -24,7 +24,7 @@ export function LoginDialog({ environment }: { environment: Environment }) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button size="sm" variant="secondary">{environment.hasLogin ? 'Change sign-in' : 'Save sign-in'}</Button></DialogTrigger>
+      <DialogTrigger asChild><Button size="sm" variant="outline">{environment.hasLogin ? 'Change sign-in' : 'Save sign-in'}</Button></DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Sign-in for {environment.name}</DialogTitle>

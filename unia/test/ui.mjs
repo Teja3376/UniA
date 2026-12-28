@@ -32,8 +32,8 @@ async function check(name, options, body) {
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 
 await check('variants look different, sizes match the guide, disabled blocks', {}, async (page) => {
-  const looks = await page.evaluate(() => ['primary', 'secondary', 'ghost', 'destructive', 'success', 'warning'].map((v) => { const s = getComputedStyle(document.querySelector(`[data-variant=${v}][data-size=md]`)); return s.backgroundColor + s.borderColor + s.color; }));
-  assert.equal(new Set(looks).size, 6);
+  const looks = await page.evaluate(() => ['primary', 'secondary', 'outline', 'ghost', 'destructive', 'success', 'warning'].map((v) => { const s = getComputedStyle(document.querySelector(`[data-variant=${v}][data-size=md]`)); return s.backgroundColor + s.borderColor + s.color; }));
+  assert.equal(new Set(looks).size, 7);
   for (const [size, height] of Object.entries({ lg: 44, md: 40, sm: 32, xs: 28 })) assert.equal((await button(page, `Size ${size}`).boundingBox()).height, height);
   assert.ok(await button(page, 'Disabled').first().isDisabled());
 });

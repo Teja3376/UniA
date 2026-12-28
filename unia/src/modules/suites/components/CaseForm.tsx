@@ -75,7 +75,7 @@ export function CaseForm({ suiteId, testCase, onDone }: { suiteId: string; testC
               })}
             </AnimatePresence>
           </ol>
-          <div><Button type="button" size="sm" variant="secondary" disabled={steps.length >= 50} onClick={() => setSteps([...steps, { action: 'click', key: Math.max(...steps.map((s) => s.key)) + 1 }])}>Add step</Button></div>
+          <div><Button type="button" size="sm" variant="outline" disabled={steps.length >= 50} onClick={() => setSteps([...steps, { action: 'click', key: Math.max(...steps.map((s) => s.key)) + 1 }])}>Add step</Button></div>
           <p className="text-sm text-warning">Don’t type passwords here: everyone in the workspace can read steps. Save a sign-in on the environment instead.</p>
         </FieldSet>
       </FieldGroup>

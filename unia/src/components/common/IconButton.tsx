@@ -7,7 +7,7 @@ type Props = Omit<ButtonProps, 'size' | 'variant' | 'children' | 'asChild' | 'fu
   label: string;
   icon: ReactNode;
   size?: 'sm' | 'md' | 'lg';
-  variant?: 'primary' | 'secondary' | 'ghost' | 'destructive';
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive';
 };
 
 // A button with only an icon. `label` is its name for screen readers and its tooltip.

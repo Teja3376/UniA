@@ -5,20 +5,22 @@ import { Slot } from "radix-ui"
 
 import { Spinner } from "@/components/ui/spinner"
 
-// UniA's button. The names differ from stock shadcn: primary = default, secondary = outline, md = default size.
+// UniA's button. The names differ from stock shadcn: primary = default, md = default size.
 const buttonVariants = cva(
   "group/button relative inline-flex shrink-0 items-center justify-center rounded-md border border-transparent font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-150 outline-none select-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-55 aria-busy:cursor-progress aria-disabled:not-aria-busy:pointer-events-none aria-disabled:not-aria-busy:opacity-55 motion-reduce:transition-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         primary:
-          "bg-primary text-primary-foreground hover:bg-primary-hover hover:shadow-[0_4px_18px_-6px_var(--primary)] active:bg-primary-pressed active:shadow-none",
+          "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed",
         secondary:
-          "border-input bg-card text-foreground hover:border-brand hover:bg-accent active:bg-secondary aria-expanded:bg-accent",
+          "border-action-border bg-action text-action-foreground hover:bg-action-hover active:bg-action-pressed aria-expanded:bg-action-hover",
+        outline:
+          "border-input bg-transparent text-foreground hover:border-brand hover:bg-accent active:bg-secondary aria-expanded:bg-accent",
         ghost:
           "text-foreground hover:bg-accent active:bg-secondary aria-expanded:bg-accent",
         destructive:
-          "border-fail/50 bg-fail-soft text-fail hover:border-fail hover:bg-[color-mix(in_oklab,var(--fail-soft),var(--fail)_10%)] active:bg-fail-soft active:border-fail/70",
+          "bg-danger text-primary-foreground hover:bg-danger-hover active:bg-danger-pressed",
         success:
           "border-pass/50 bg-pass-soft text-pass hover:border-pass hover:bg-[color-mix(in_oklab,var(--pass-soft),var(--pass)_10%)] active:bg-pass-soft active:border-pass/70",
         warning:

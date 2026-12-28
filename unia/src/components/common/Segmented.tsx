@@ -13,7 +13,7 @@ interface Props<T extends string> {
 export function Segmented<T extends string>({ value, onChange, options, label }: Props<T>) {
   return (
     <ToggleGroup type="single" spacing={0} aria-label={label} value={value} onValueChange={(next) => next && onChange(next as T)} className="max-w-full overflow-x-auto rounded-lg border bg-card">
-      {options.map((option) => <ToggleGroupItem key={option.value} value={option.value} className="text-muted-foreground data-[state=on]:text-foreground">{option.label}</ToggleGroupItem>)}
+      {options.map((option) => <ToggleGroupItem key={option.value} value={option.value} className="text-muted-foreground data-[state=on]:bg-selected data-[state=on]:text-selected-foreground">{option.label}</ToggleGroupItem>)}
     </ToggleGroup>
   );
 }

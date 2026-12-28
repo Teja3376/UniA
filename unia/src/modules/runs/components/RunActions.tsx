@@ -36,7 +36,7 @@ export function RunActions({ run, editable }: { run: Run; editable: boolean }) {
     <>
       {run.finishedAt && !run.warning && (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button variant="secondary" leadingIcon={<Download aria-hidden />} trailingIcon={<ChevronDown aria-hidden />}>Report</Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><Button variant="outline" leadingIcon={<Download aria-hidden />} trailingIcon={<ChevronDown aria-hidden />}>Report</Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => void openReport('summary.html')}>Open summary page</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void openReport('failures.xlsx')}>Download failures (Excel)</DropdownMenuItem>

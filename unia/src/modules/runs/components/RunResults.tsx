@@ -43,7 +43,7 @@ export function RunResults({ run, module, onModule }: { run: Run; module?: strin
           options={STATUS_TABS.map((t) => ({ value: t.value, label: <>{t.label} <span className="tabular-nums">{counts[t.value]}</span></> }))} />
         <Choice label="Kind of check" className="w-44 bg-card" value={kind} onChange={(v) => { setKind(v); reset(); }}
           options={[{ value: 'all', label: 'All checks' }, ...Object.entries(KINDS).map(([value, k]) => ({ value: value as CheckKind, label: k.label }))]} />
-        {module && <Button size="sm" variant="secondary" onClick={() => onModule(undefined)}>{moduleName(module)}: show all modules</Button>}
+        {module && <Button size="sm" variant="outline" onClick={() => onModule(undefined)}>{moduleName(module)}: show all modules</Button>}
       </div>
       {error && !data ? <ErrorState error={error} retry={() => void refetch()} /> : !data ? <Loading /> : data.items.length === 0 ? (
         <EmptyState icon={ListChecks} title={counts.all === 0 ? 'No results yet' : 'Nothing here'}>

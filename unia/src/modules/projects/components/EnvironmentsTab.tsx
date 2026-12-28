@@ -26,7 +26,7 @@ export function EnvironmentsTab({ project, editable }: { project: Project; edita
           actions={editable && (
             <div className="flex flex-wrap gap-2">
               <LoginDialog environment={environment} />
-              <EnvironmentDialog project={project} environment={environment} trigger={<Button size="sm" variant="secondary">Edit</Button>} />
+              <EnvironmentDialog project={project} environment={environment} trigger={<Button size="sm" variant="outline">Edit</Button>} />
               {atLeast(project.role, 'admin') && project.environments.length > 1 && (
                 <Confirm trigger={<Button size="sm" variant="destructive">Delete</Button>} title={`Delete ${environment.name}?`} action="Delete environment" onConfirm={() => remove.mutate(environment.id)}>
                   Its map, saved sign-in and schedules go too. Environments that have run history can’t be deleted.

@@ -72,7 +72,7 @@ export function SuitePage({ id }: { id: string }) {
                   <label className="flex h-8 items-center gap-2 text-sm"><Switch checked={testCase.enabled} disabled={!editable} onCheckedChange={(enabled) => toggleCase.mutate({ id: testCase.id, enabled })} />{testCase.enabled ? 'On' : 'Off'}</label>
                   {editable && (
                     <>
-                      <CaseDialog suiteId={id} testCase={testCase} trigger={<Button size="sm" variant="secondary">Edit</Button>} />
+                      <CaseDialog suiteId={id} testCase={testCase} trigger={<Button size="sm" variant="outline">Edit</Button>} />
                       <Confirm trigger={<Button size="sm" variant="destructive">Delete</Button>} title={`Delete ${testCase.name}?`} action="Delete test case" onConfirm={() => removeCase.mutate(testCase.id)}>Results of past runs stay.</Confirm>
                     </>
                   )}

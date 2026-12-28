@@ -18,7 +18,7 @@ import { NavigationTabs } from '@/components/navigation/NavigationTabs';
 import { ProfileMenu } from '@/components/navigation/ProfileMenu';
 import { Button } from '@/components/ui/button';
 
-const VARIANTS = ['primary', 'secondary', 'ghost', 'destructive', 'success', 'warning', 'link'] as const;
+const VARIANTS = ['primary', 'secondary', 'outline', 'ghost', 'destructive', 'success', 'warning', 'link'] as const;
 const SIZES = ['lg', 'md', 'sm', 'xs'] as const;
 const TABS = ['buttons', 'icons', 'status'].map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1), href: `/dev/ui?tab=${value}` }));
 
@@ -75,7 +75,7 @@ function Content() {
           <form onSubmit={(event) => { event.preventDefault(); press(); }}><Row><input aria-label="Sample field" className="h-10 rounded-md border border-input px-2" /><Button type="submit" loading={busy}>Save</Button></Row></form>
         </Panel>
         <Panel title="Icon buttons">
-          {(['primary', 'secondary', 'ghost', 'destructive'] as const).map((variant) => (
+          {(['primary', 'secondary', 'outline', 'ghost', 'destructive'] as const).map((variant) => (
             <Row key={variant}>
               <IconButton variant={variant} size="lg" label={`Edit, ${variant}`} icon={<Pencil aria-hidden />} />
               <IconButton variant={variant} label={`More, ${variant}`} icon={<MoreHorizontal aria-hidden />} />
