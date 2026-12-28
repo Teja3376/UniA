@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { getAppConfig } from '@/config/configuration';
@@ -13,13 +13,26 @@ export interface AuthenticatedUser {
 export class NeonJwtVerifier {
   private readonly jwks: ReturnType<typeof createRemoteJWKSet>;
 
+  private readonly issuer?: string;
+  private readonly audience?: string;
+
   constructor(config: ConfigService) {
-    this.jwks = createRemoteJWKSet(new URL(getAppConfig(config).auth.jwksUrl));
+    const auth = getAppConfig(config).auth;
+    this.jwks = createRemoteJWKSet(new URL(auth.jwksUrl));
+    this.issuer = auth.issuer;
+    this.audience = auth.audience;
+    if (!this.issuer || !this.audience) {
+      new Logger(NeonJwtVerifier.name).warn('AUTH_ISSUER or AUTH_AUDIENCE is not set, so tokens are not checked for it');
+    }
   }
 
   async verify(token: string): Promise<AuthenticatedUser> {
-    // shortcut: issuer and audience are not pinned; add them once the token's iss/aud are confirmed.
-    const { payload } = await jwtVerify(token, this.jwks, { algorithms: ['EdDSA'], requiredClaims: ['sub', 'exp'] });
+    const { payload } = await jwtVerify(token, this.jwks, {
+      algorithms: ['EdDSA'],
+      requiredClaims: ['sub', 'exp'],
+      issuer: this.issuer,
+      audience: this.audience,
+    });
     return { userId: String(payload.sub), email: typeof payload.email === 'string' ? payload.email : null };
   }
 }

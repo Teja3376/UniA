@@ -46,22 +46,22 @@ export class AuthStepService {
 
     const loginPath = pathOf(page.url());
     let usedOtp = false;
-    s.guard.authInProgress = true;
+    s.guard.allowSubmit = true;
     try {
       const { email, password } = await hooks.waitForCredentials(loginPath);
-      hooks.setCurrent(`auth · signing in on ${loginPath}`);
+      await hooks.setCurrent(`auth · signing in on ${loginPath}`);
       await this.fillLogin(page, email, password);
       await settle(page, true);
 
       if (await this.isOtpScreen(page)) {
         usedOtp = true;
         const otp = await hooks.waitForOtp(pathOf(page.url()));
-        hooks.setCurrent('auth · verifying code');
+        await hooks.setCurrent('auth · verifying code');
         await this.fillOtp(page, otp);
         await settle(page, true);
       }
     } finally {
-      s.guard.authInProgress = false;
+      s.guard.allowSubmit = false;
     }
 
     const expected = 'sign-in and code screens gone';

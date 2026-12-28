@@ -14,13 +14,15 @@ import type { ValidationIssue } from '@/common/pipes/validation.pipe';
 const ERROR_CODES: Partial<Record<number, string>> = {
   [HttpStatus.BAD_REQUEST]: 'bad_request',
   [HttpStatus.UNAUTHORIZED]: 'unauthorized',
+  [HttpStatus.FORBIDDEN]: 'forbidden',
+  [HttpStatus.TOO_MANY_REQUESTS]: 'too_many_requests',
   [HttpStatus.NOT_FOUND]: 'not_found',
   [HttpStatus.CONFLICT]: 'conflict',
   [HttpStatus.SERVICE_UNAVAILABLE]: 'service_unavailable',
 };
 
 // Same envelope as money-tear. Never copies the request body into the response or the log,
-// so credentials sent to /runs/current/auth cannot leak through an error.
+// so credentials sent to /runs/:id/auth cannot leak through an error.
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);

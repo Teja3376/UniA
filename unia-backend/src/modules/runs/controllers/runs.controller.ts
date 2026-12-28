@@ -1,78 +1,82 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
-import {
-  ApiBadRequestResponse,
-  ApiBearerAuth,
-  ApiConflictResponse,
-  ApiCreatedResponse,
-  ApiNotFoundResponse,
-  ApiOkResponse,
-  ApiOperation,
-  ApiTags,
-} from '@nestjs/swagger';
-import { ApiErrorDto } from '@/common/dto/api-error.dto';
+import { Body, Controller, DefaultValuePipe, Get, HttpCode, Param, ParseIntPipe, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { CurrentUser } from '@/common/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '@/modules/auth/services/neon-jwt.verifier';
+import { RunFileQueryDto } from '@/modules/reports/dto/run-file.dto';
 import { ListResultsQueryDto } from '@/modules/runs/dto/list-results-query.dto';
-import { RunStatusDto, type RunStatus } from '@/modules/runs/dto/run-status.dto';
-import { ResultPageDto, RunSummaryDto, type ResultPage, type RunSummary } from '@/modules/runs/dto/run-summary.dto';
 import { SelectModulesDto } from '@/modules/runs/dto/select-modules.dto';
-import { StartRunDto } from '@/modules/runs/dto/start-run.dto';
+import { CompareQueryDto, ListRunsQueryDto, StartRunDto } from '@/modules/runs/dto/start-run.dto';
 import { SubmitAuthDto } from '@/modules/runs/dto/submit-auth.dto';
 import { RunsService } from '@/modules/runs/services/runs.service';
 
-// "current" routes are declared before ":id" so they are matched first.
 @ApiTags('runs')
 @ApiBearerAuth()
-@Controller('runs')
+@Controller()
 export class RunsController {
-  constructor(private readonly runsService: RunsService) {}
+  constructor(private readonly runs: RunsService) {}
 
-  @Post()
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Start a run; returns at once, the crawl continues in the background' })
-  @ApiCreatedResponse({ type: RunStatusDto })
-  @ApiConflictResponse({ description: 'A run is already in progress', type: ApiErrorDto })
-  @ApiBadRequestResponse({ type: ApiErrorDto })
-  start(@Body() input: StartRunDto): Promise<RunStatus> {
-    return this.runsService.start(input);
+  @Post('runs')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Queue a run; a worker picks it up' })
+  start(@CurrentUser() user: AuthenticatedUser, @Body() input: StartRunDto) {
+    return this.runs.start(user, input);
   }
 
-  @Get('current')
-  @ApiOperation({ summary: 'Live status of the current (or last) run' })
-  @ApiOkResponse({ type: RunStatusDto })
-  current(): RunStatus {
-    return this.runsService.status();
+  @Get('organizations/:id/runs')
+  list(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Query() query: ListRunsQueryDto) {
+    return this.runs.list(user, id, query);
   }
 
-  @Post('current/auth')
-  @HttpCode(HttpStatus.OK)
+  @Get('organizations/:id/overview')
+  overview(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
+  ) {
+    return this.runs.overview(user, id, Math.min(Math.max(days, 1), 365));
+  }
+
+  @Get('runs/:id')
+  @ApiOperation({ summary: 'State, live progress and results per module' })
+  detail(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.runs.detail(user, id);
+  }
+
+  @Get('runs/:id/results')
+  results(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Query() query: ListResultsQueryDto) {
+    return this.runs.results(user, id, query);
+  }
+
+  @Get('runs/:id/compare')
+  @ApiOperation({ summary: 'What broke and what was fixed since another run' })
+  compare(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Query() query: CompareQueryDto) {
+    return this.runs.compare(user, id, query.with);
+  }
+
+  @Get('runs/:id/files')
+  @ApiOperation({ summary: 'Get a 5-minute link to a run file' })
+  file(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Query() query: RunFileQueryDto) {
+    return this.runs.fileLink(user, id, query.path);
+  }
+
+  @Post('runs/:id/auth')
+  @HttpCode(204)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Answer the sign-in pause ({ email, password }) or the code pause ({ otp })' })
-  @ApiOkResponse({ type: RunStatusDto })
-  @ApiConflictResponse({ description: 'The run is not waiting for this', type: ApiErrorDto })
-  auth(@Body() input: SubmitAuthDto): RunStatus {
-    return this.runsService.submitAuth(input);
+  auth(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() input: SubmitAuthDto) {
+    return this.runs.submitAuth(user, id, input);
   }
 
-  @Post('current/modules')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Pick which discovered modules to test' })
-  @ApiOkResponse({ type: RunStatusDto })
-  @ApiConflictResponse({ description: 'The run is not waiting for a module choice', type: ApiErrorDto })
-  modules(@Body() input: SelectModulesDto): Promise<RunStatus> {
-    return this.runsService.selectModules(input);
+  @Post('runs/:id/modules')
+  @HttpCode(204)
+  modules(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() input: SelectModulesDto) {
+    return this.runs.selectModules(user, id, input.modules);
   }
 
-  @Get(':id')
-  @ApiOperation({ summary: 'Summary of a run with pass/fail/skip per module' })
-  @ApiOkResponse({ type: RunSummaryDto })
-  @ApiNotFoundResponse({ type: ApiErrorDto })
-  summary(@Param('id', ParseUUIDPipe) id: string): Promise<RunSummary> {
-    return this.runsService.summary(id);
-  }
-
-  @Get(':id/results')
-  @ApiOperation({ summary: 'Check results of a run, filtered and paginated' })
-  @ApiOkResponse({ type: ResultPageDto })
-  @ApiNotFoundResponse({ type: ApiErrorDto })
-  results(@Param('id', ParseUUIDPipe) id: string, @Query() query: ListResultsQueryDto): Promise<ResultPage> {
-    return this.runsService.results(id, query);
+  @Post('runs/:id/cancel')
+  @HttpCode(204)
+  cancel(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.runs.cancel(user, id);
   }
 }

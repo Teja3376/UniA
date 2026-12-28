@@ -10,6 +10,7 @@ import {
 import { Run } from '@/modules/runs/entities/run.entity';
 import type { CheckKind } from '@/modules/runs/constants/check-kind';
 import type { CheckStatus } from '@/modules/runs/constants/check-status';
+import type { Classification, Evidence } from '@/modules/runs/dto/check-result.dto';
 import type { Viewport } from '@/modules/runs/constants/viewport';
 
 @Entity({ name: 'check_results', schema: 'public' })
@@ -26,7 +27,7 @@ export class CheckResult {
   @JoinColumn({ name: 'run_id' })
   run?: Run;
 
-  // First path segment of the page, "/" for the home page.
+  // See moduleOf() in the crawler rules; a person can also move a page to another module.
   @Column({ type: 'text' })
   module: string;
 
@@ -54,6 +55,13 @@ export class CheckResult {
   // File name inside the run's shots/ folder.
   @Column({ type: 'text', nullable: true })
   screenshot: string | null;
+
+  // Likely cause of a failure, from fixed rules (see classify()).
+  @Column({ type: 'text', nullable: true })
+  classification: Classification | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  evidence: Evidence | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

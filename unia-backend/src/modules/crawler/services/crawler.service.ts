@@ -7,9 +7,11 @@ import {
   DOWNLOAD_EXTENSION,
   SKIPPED_PROTOCOLS,
   commonPrefix,
+  isExcluded,
   moduleOf,
 } from '@/modules/crawler/constants/rules';
 import { AuthStepService } from '@/modules/crawler/services/auth-step.service';
+import { CaseRunnerService } from '@/modules/crawler/services/case-runner.service';
 import { ChecksService } from '@/modules/crawler/services/checks.service';
 import {
   gotoQuiet,
@@ -18,8 +20,12 @@ import {
   type CrawlHooks,
   type CrawlOptions,
   type CrawlSession,
-  type ModuleInfo,
+  type FoundPage,
 } from '@/modules/crawler/services/session';
+import type { ModuleInfo } from '@/modules/runs/entities/run.entity';
+
+const MAX_EVIDENCE = 10;
+const MAX_URL_LENGTH = 1000;
 
 // Runs one crawl: discovery (with the sign-in pause), the module choice, then every check.
 @Injectable()
@@ -28,65 +34,110 @@ export class CrawlerService {
     private readonly browser: BrowserService,
     private readonly auth: AuthStepService,
     private readonly checks: ChecksService,
+    private readonly cases: CaseRunnerService,
   ) {}
 
   async crawl(options: CrawlOptions, hooks: CrawlHooks): Promise<void> {
     await mkdir(options.shotsDir, { recursive: true });
     const context = await this.browser.newContext();
+    // Closing the browser context is what actually interrupts a running step.
+    const stop = () => void context.close().catch(() => undefined);
+    options.signal.addEventListener('abort', stop, { once: true });
     try {
+      options.signal.throwIfAborted();
       const page = await context.newPage();
       const origin = new URL(options.startUrl).origin;
-      const session: CrawlSession = {
+      const s: CrawlSession = {
         page,
         origin,
         shotsDir: options.shotsDir,
         hooks,
-        guard: { authInProgress: false },
+        signal: options.signal,
+        guard: { allowSubmit: false },
         signedIn: false,
         modulePrefix: [],
+        modules: new Map(),
+        evidence: { console: [], requests: [] },
       };
+      await this.protect(s, page);
+      this.collectEvidence(s, page);
 
-      // Safety net: outside the sign-in step, no form submit (POST) and no leaving the site.
-      await page.route('**/*', (route) => {
-        const request = route.request();
-        if (!session.guard.authInProgress && request.isNavigationRequest() && request.frame() === page.mainFrame()) {
-          if (request.method() !== 'GET' || normalizeUrl(request.url(), origin) === null) {
-            return route.abort('blockedbyclient');
-          }
-        }
-        return route.continue();
-      });
-      context.on('page', (popup) => {
-        if (popup !== page) void popup.close().catch(() => undefined);
-      });
-      page.on('dialog', (dialog) => void dialog.dismiss().catch(() => undefined));
-
-      const pages = await this.discover(session, options);
-      session.modulePrefix = commonPrefix(pages.map((url) => new URL(url).pathname));
-      const chosen = new Set(await hooks.waitForModules(groupModules(pages, session.modulePrefix)));
-      const targets = pages.filter((url) => chosen.has(moduleOf(new URL(url).pathname, session.modulePrefix)));
-
-      for (const [index, url] of targets.entries()) {
-        await this.checks.checkPage(session, url);
-        await hooks.pageChecked(index + 1, targets.length);
+      if (options.kinds.length > 0) await this.checkSite(s, options);
+      for (const testCase of options.cases) {
+        await hooks.setCurrent(`test · ${testCase.name}`);
+        await this.cases.run(s, testCase, options);
       }
     } finally {
+      options.signal.removeEventListener('abort', stop);
       await context.close().catch(() => undefined);
     }
   }
 
+  // Safety net: outside sign-in and written test steps, no form submit (POST) and no leaving the site.
+  private async protect(s: CrawlSession, page: Page): Promise<void> {
+    await page.route('**/*', (route) => {
+      const request = route.request();
+      if (!s.guard.allowSubmit && request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+        if (request.method() !== 'GET' || normalizeUrl(request.url(), s.origin) === null) {
+          return route.abort('blockedbyclient');
+        }
+      }
+      return route.continue();
+    });
+    page.context().on('page', (popup) => {
+      if (popup !== page) void popup.close().catch(() => undefined);
+    });
+    page.on('dialog', (dialog) => void dialog.dismiss().catch(() => undefined));
+  }
+
+  private collectEvidence(s: CrawlSession, page: Page): void {
+    const add = (list: string[], text: string) => {
+      if (list.length < MAX_EVIDENCE) list.push(text.slice(0, 300));
+    };
+    page.on('console', (message) => {
+      if (message.type() === 'error') add(s.evidence.console, message.text());
+    });
+    page.on('requestfailed', (request) =>
+      add(s.evidence.requests, `${request.method()} ${withoutQuery(request.url())} ${request.failure()?.errorText ?? 'failed'}`),
+    );
+    page.on('response', (response) => {
+      if (response.status() >= 400) {
+        add(s.evidence.requests, `${response.request().method()} ${withoutQuery(response.url())} ${response.status()}`);
+      }
+    });
+  }
+
+  private async checkSite(s: CrawlSession, options: CrawlOptions): Promise<void> {
+    const found = await this.discover(s, options);
+    s.modulePrefix = commonPrefix(found.map((page) => new URL(page.url).pathname));
+    const pages = await s.hooks.pagesFound(
+      found.map(({ url, title }) => ({ path: pathOf(url), title, module: moduleOf(new URL(url).pathname, s.modulePrefix) })),
+    );
+    s.modules = new Map(pages.map((page) => [page.path, page.module]));
+    const chosen = new Set(await s.hooks.chooseModules(groupModules(pages)));
+    const targets = pages.filter((page) => chosen.has(page.module));
+    if (targets.length === 0) throw new Error('None of the chosen modules were found on the site');
+
+    await s.hooks.pageChecked(0, targets.length);
+    for (const [index, target] of targets.entries()) {
+      await this.checks.checkPage(s, new URL(target.path, s.origin).href, options.kinds);
+      await s.hooks.pageChecked(index + 1, targets.length);
+    }
+  }
+
   // Breadth-first over same-origin links, only collecting URLs. Signs in when asked.
-  private async discover(s: CrawlSession, options: CrawlOptions): Promise<string[]> {
+  private async discover(s: CrawlSession, options: CrawlOptions): Promise<{ url: string; title: string }[]> {
     const start = normalizeUrl(options.startUrl, s.origin) ?? options.startUrl;
     const queue = [{ url: start, depth: 0 }];
     const seen = new Set([start]);
-    const found: string[] = [];
+    const found = new Map<string, string>();
 
-    while (queue.length > 0 && found.length < options.maxPages) {
+    while (queue.length > 0 && found.size < options.maxPages) {
+      s.signal.throwIfAborted();
       const { url, depth } = queue.shift()!;
-      s.hooks.setCurrent(`discover · ${pathOf(url)}`);
+      await s.hooks.setCurrent(`discover · ${pathOf(url)}`);
       if (!(await gotoQuiet(s.page, url))) {
-        found.push(url); // the page check will report why it failed
+        found.set(url, ''); // the page check will report why it failed
         continue;
       }
       // After signing in, carry on from wherever the site sent us (often /dashboard): going back to
@@ -96,16 +147,18 @@ export class CrawlerService {
 
       const landed = normalizeUrl(s.page.url(), s.origin) ?? url;
       seen.add(landed);
-      if (!found.includes(landed)) found.push(landed);
+      if (!isExcluded(new URL(landed).pathname, options.excludedPaths)) {
+        found.set(landed, (await s.page.title().catch(() => '')).slice(0, 200));
+      }
       if (depth >= options.maxDepth) continue;
 
       for (const link of await this.collectLinks(s.page, s.origin)) {
-        if (seen.has(link)) continue;
+        if (seen.has(link) || link.length > MAX_URL_LENGTH || isExcluded(new URL(link).pathname, options.excludedPaths)) continue;
         seen.add(link);
         queue.push({ url: link, depth: depth + 1 });
       }
     }
-    return found;
+    return [...found].map(([url, title]) => ({ url, title }));
   }
 
   private async collectLinks(page: Page, origin: string): Promise<string[]> {
@@ -134,13 +187,14 @@ export class CrawlerService {
   }
 }
 
-export function groupModules(pages: string[], prefix: string[] = []): ModuleInfo[] {
+export function groupModules(pages: FoundPage[]): ModuleInfo[] {
   const groups = new Map<string, string[]>();
-  for (const url of pages) {
-    const name = moduleOf(new URL(url).pathname, prefix);
-    groups.set(name, [...(groups.get(name) ?? []), pathOf(url)]);
-  }
+  for (const { module, path } of pages) groups.set(module, [...(groups.get(module) ?? []), path]);
   return [...groups]
     .map(([name, paths]) => ({ name, pages: paths.length, examples: paths.slice(0, 3) }))
     .sort((a, b) => (a.name === '/' ? -1 : b.name === '/' ? 1 : a.name.localeCompare(b.name)));
+}
+
+function withoutQuery(url: string): string {
+  return url.split(/[?#]/)[0];
 }

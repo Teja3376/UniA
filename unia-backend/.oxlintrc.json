@@ -6,5 +6,16 @@
   },
   "env": {
     "node": true
-  }
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/tests/**"
+      ],
+      "rules": {
+        "typescript/no-floating-promises": "off",
+        "typescript/require-array-sort-compare": "off"
+      }
+    }
+  ]
 }

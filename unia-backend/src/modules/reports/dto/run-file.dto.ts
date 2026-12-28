@@ -9,10 +9,3 @@ export class RunFileQueryDto {
   @Matches(RUN_FILE_PATTERN, { message: 'path is not a run file' })
   path!: string;
 }
-
-export class RunFileLinkDto {
-  @ApiProperty({ description: 'Signed storage link, valid for 5 minutes' })
-  url!: string;
-}
-
-export type RunFileLink = InstanceType<typeof RunFileLinkDto>;

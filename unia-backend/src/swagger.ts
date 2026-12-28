@@ -18,15 +18,12 @@ export function setupSwagger(
     new DocumentBuilder()
       .setTitle('UniA API')
       .setDescription(
-        'Universal web testing. Start a run with a URL, answer the sign-in and code pauses, ' +
-          'pick modules, then read results per module. All routes are under `/api`.',
+        'Website testing. Every resource belongs to a workspace, and access follows your role in it. ' +
+          'All routes are under `/api/v1`. The `/ci` routes take a workspace API key instead of a sign-in token.',
       )
       .setVersion('1.0.0')
       .addServer('/', 'This host')
       .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Neon Auth JWT' })
-      .addTag('runs', 'Start a run, follow it live, answer its pauses')
-      .addTag('reports', 'Files a run produced')
-      .addTag('applications', 'Every tested website and its runs')
       .build(),
   );
 

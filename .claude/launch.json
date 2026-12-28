@@ -4,14 +4,34 @@
     {
       "name": "backend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "unia-backend", "run", "start:dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "unia-backend",
+        "run",
+        "start:dev"
+      ],
       "port": 8000,
       "url": "http://localhost:8000"
     },
     {
+      "name": "worker",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "unia-backend",
+        "run",
+        "start:worker:dev"
+      ]
+    },
+    {
       "name": "dashboard",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "unia", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "unia",
+        "run",
+        "dev"
+      ],
       "port": 3000,
       "url": "http://localhost:3000"
     }

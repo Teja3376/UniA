@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import axe from 'axe-core';
 import type { Locator, Page, Response } from 'playwright';
 import {
   CHECKED_INPUT_TYPES,
@@ -21,6 +22,7 @@ import {
   settle,
   type CrawlSession,
 } from '@/modules/crawler/services/session';
+import type { CheckKind } from '@/modules/runs/constants/check-kind';
 import { LAYOUT_WIDTHS, type Viewport } from '@/modules/runs/constants/viewport';
 
 interface ApiCall {
@@ -30,13 +32,14 @@ interface ApiCall {
 
 type FieldSnapshot = FieldInfo & { label: string; disabled: boolean; value: string };
 
-// Every check on one page. Never submits a form: fields are filled and blurred only,
-// and the navigation guard in CrawlerService aborts POST navigations.
+// The automatic checks on one page. Forms are never submitted: fields are filled and blurred only, and the
+// navigation guard in CrawlerService aborts POST navigations. A page's own scripts can still react to typing
+// and clicking, which is why fields and buttons need an environment that allows interaction.
 @Injectable()
 export class ChecksService {
   constructor(private readonly auth: AuthStepService) {}
 
-  async checkPage(s: CrawlSession, url: string): Promise<void> {
+  async checkPage(s: CrawlSession, url: string, kinds: readonly CheckKind[]): Promise<void> {
     const { page, hooks } = s;
     const path = pathOf(url);
     const errors: string[] = [];
@@ -51,10 +54,12 @@ export class ChecksService {
       calls.set(`${name} ${response.status()}`, { name, status: response.status() });
     };
 
+    s.evidence.console.length = 0;
+    s.evidence.requests.length = 0;
     page.on('pageerror', onError);
     page.on('response', onResponse);
     try {
-      hooks.setCurrent(`page · ${path}`);
+      await hooks.setCurrent(`page · ${path}`);
       let loaded = await this.load(page, url);
       const gate = await this.auth.gate(s);
       if (gate === 'login-page') {
@@ -88,12 +93,21 @@ export class ChecksService {
       });
       if (loaded.error) return;
 
-      hooks.setCurrent(`field · ${path}`);
-      await this.checkFields(s, path);
-      hooks.setCurrent(`button · ${path}`);
-      await this.checkButtons(s, url, path, errors);
+      // Before fields and buttons, which change the page.
+      if (kinds.includes('a11y')) {
+        await hooks.setCurrent(`accessibility · ${path}`);
+        await this.checkAccessibility(s, path);
+      }
+      if (kinds.includes('field')) {
+        await hooks.setCurrent(`field · ${path}`);
+        await this.checkFields(s, path);
+      }
+      if (kinds.includes('button')) {
+        await hooks.setCurrent(`button · ${path}`);
+        await this.checkButtons(s, url, path, errors);
+      }
 
-      for (const call of calls.values()) {
+      for (const call of kinds.includes('api') ? calls.values() : []) {
         const ok = call.status >= 200 && call.status < 400;
         await record(s, { url: path, kind: 'api', name: call.name, status: ok ? 'pass' : 'fail', expected: '200-399', actual: String(call.status) }, !ok);
       }
@@ -102,7 +116,7 @@ export class ChecksService {
       page.off('response', onResponse);
     }
 
-    await this.checkLayout(s, url, path);
+    if (kinds.includes('layout')) await this.checkLayout(s, url, path);
   }
 
   private async load(page: Page, url: string): Promise<{ status: number; error: string | null }> {
@@ -112,6 +126,39 @@ export class ChecksService {
       return { status: response?.status() ?? 0, error: null };
     } catch (error) {
       return { status: 0, error: firstLine(error) };
+    }
+  }
+
+  // --- Accessibility --------------------------------------------------------
+
+  // Automated WCAG 2.2 A/AA rules only: a pass does not mean the page conforms.
+  private async checkAccessibility(s: CrawlSession, path: string): Promise<void> {
+    const expected = 'no automated WCAG A/AA violations';
+    let violations: { id: string; impact: string; help: string; count: number; target: string }[];
+    try {
+      await s.page.evaluate(axe.source);
+      violations = await s.page.evaluate(async () => {
+        const { axe: engine } = window as unknown as { axe: typeof axe };
+        const found = await engine.run(document, {
+          resultTypes: ['violations'],
+          runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+        });
+        return found.violations.map((v) => ({
+          id: v.id, impact: v.impact ?? 'unknown', help: v.help, count: v.nodes.length, target: String(v.nodes[0]?.target ?? ''),
+        }));
+      });
+    } catch (error) {
+      await record(s, { url: path, kind: 'a11y', name: 'accessibility rules', status: 'skip', expected, actual: `could not run: ${firstLine(error)}` });
+      return;
+    }
+    if (violations.length === 0) {
+      await record(s, { url: path, kind: 'a11y', name: 'accessibility rules', status: 'pass', expected, actual: 'none found' });
+    }
+    for (const v of violations) {
+      await record(s, {
+        url: path, kind: 'a11y', name: v.id, status: 'fail', expected,
+        actual: `${v.help} (${v.impact}, ${v.count} element${v.count === 1 ? '' : 's'}, first: ${v.target})`,
+      });
     }
   }
 
@@ -327,7 +374,7 @@ export class ChecksService {
     const { page, hooks } = s;
     try {
       for (const width of LAYOUT_WIDTHS) {
-        hooks.setCurrent(`layout · ${path} @ ${width}`);
+        await hooks.setCurrent(`layout · ${path} @ ${width}`);
         const viewport = String(width) as Viewport;
         await page.setViewportSize({ width, height: 900 });
         if (!(await gotoQuiet(page, url))) {

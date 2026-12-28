@@ -5,26 +5,30 @@ import { moduleOf } from '@/modules/crawler/constants/rules';
 import type { CheckKind } from '@/modules/runs/constants/check-kind';
 import type { CheckStatus } from '@/modules/runs/constants/check-status';
 import type { Viewport } from '@/modules/runs/constants/viewport';
-import type { CheckResultRecord } from '@/modules/runs/dto/check-result.dto';
-
-export interface ModuleInfo {
-  name: string;
-  pages: number;
-  examples: string[];
-}
+import type { TestCase } from '@/modules/projects/entities/test-case.entity';
+import type { CheckResultRecord, Classification, Evidence } from '@/modules/runs/dto/check-result.dto';
+import type { ModuleInfo } from '@/modules/runs/entities/run.entity';
 
 export interface Credentials {
   email: string;
   password: string;
 }
 
-// What the crawler needs from whoever owns the run (RunsService).
+export interface FoundPage {
+  path: string;
+  title: string;
+  module: string;
+}
+
+// What the crawler needs from whoever owns the run (RunWorker).
 export interface CrawlHooks {
-  setCurrent(text: string): void;
+  setCurrent(text: string): Promise<void>;
   record(check: CheckResultRecord): Promise<void>;
   waitForCredentials(pagePath: string): Promise<Credentials>;
   waitForOtp(pagePath: string): Promise<string>;
-  waitForModules(modules: ModuleInfo[]): Promise<string[]>;
+  // Saves the map and returns the pages to offer, with any module a person chose for them.
+  pagesFound(pages: FoundPage[]): Promise<FoundPage[]>;
+  chooseModules(modules: ModuleInfo[]): Promise<string[]>;
   pageChecked(done: number, total: number): Promise<void>;
 }
 
@@ -33,6 +37,14 @@ export interface CrawlOptions {
   maxPages: number;
   maxDepth: number;
   shotsDir: string;
+  // Empty: only the test cases run.
+  kinds: CheckKind[];
+  // False: nothing is typed or clicked, except signing in.
+  interactive: boolean;
+  excludedPaths: string[];
+  cases: TestCase[];
+  // Aborted when the run is cancelled or this worker lost it.
+  signal: AbortSignal;
 }
 
 // Shared by every step of one run: the single page (and its session) plus the hooks.
@@ -41,12 +53,17 @@ export interface CrawlSession {
   origin: string;
   shotsDir: string;
   hooks: CrawlHooks;
-  // While true the navigation guard lets the login/OTP submit through.
-  guard: { authInProgress: boolean };
+  signal: AbortSignal;
+  // While true the navigation guard lets a form submit through (sign-in, or a test step a person wrote).
+  guard: { allowSubmit: boolean };
   // Set after the first successful sign-in; a login form seen after that is skipped, not re-asked.
   signedIn: boolean;
   // Shared path prefix used to name modules (see commonPrefix), set after discovery.
   modulePrefix: string[];
+  // Path -> module, for every page in the map.
+  modules: Map<string, string>;
+  // Console errors and failed requests since the current page was opened.
+  evidence: Evidence;
 }
 
 export class AuthFailedError extends Error {}
@@ -59,11 +76,14 @@ export interface CheckInput {
   status: CheckStatus;
   expected: string;
   actual: string;
+  classification?: Classification;
 }
 
 // Records one check; failures get a screenshot unless the caller says no (auth rows).
 export async function record(s: CrawlSession, input: CheckInput, screenshot = true): Promise<void> {
+  s.signal.throwIfAborted();
   const id = randomUUID();
+  const failed = input.status === 'fail';
   let shot: string | undefined;
   if (screenshot && input.status === 'fail') {
     const file = `${id}.png`;
@@ -74,7 +94,7 @@ export async function record(s: CrawlSession, input: CheckInput, screenshot = tr
   }
   await s.hooks.record({
     id,
-    module: moduleOf(new URL(input.url, s.origin).pathname, s.modulePrefix),
+    module: s.modules.get(input.url) ?? moduleOf(new URL(input.url, s.origin).pathname, s.modulePrefix),
     url: input.url,
     kind: input.kind,
     name: input.name.slice(0, 200),
@@ -83,7 +103,19 @@ export async function record(s: CrawlSession, input: CheckInput, screenshot = tr
     expected: input.expected,
     actual: input.actual.slice(0, 500),
     screenshot: shot,
+    classification: failed ? (input.classification ?? classify(input)) : undefined,
+    evidence: failed && s.evidence.console.length + s.evidence.requests.length > 0 ? structuredClone(s.evidence) : undefined,
   });
+}
+
+// Fixed rules, not a guess at the root cause: they only separate "the site answered wrongly" from
+// "UniA could not get a proper answer".
+export function classify({ kind, actual }: Pick<CheckInput, 'kind' | 'actual'>): Classification {
+  if (kind === 'auth' || /\b(HTTP )?(401|403)\b/.test(actual)) return 'authentication';
+  if (/timeout|timed out/i.test(actual)) return 'timeout';
+  if (/net::|ERR_|did not load/i.test(actual)) return 'network';
+  if (kind === 'button' && /click failed/.test(actual)) return 'inconclusive';
+  return 'application';
 }
 
 export function pathOf(url: string): string {

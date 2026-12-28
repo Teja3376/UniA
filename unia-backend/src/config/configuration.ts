@@ -21,7 +21,10 @@ export interface AppConfiguration {
   // Absolute path of the folder that holds runs/<id>/.
   reportDir: string;
   storage: { bucket: string };
-  auth: { jwksUrl: string };
+  auth: { jwksUrl: string; issuer?: string; audience?: string };
+  secretsKey: string;
+  allowPrivateTargets: boolean;
+  workerConcurrency: number;
 }
 
 export function buildConfiguration(env: Env): AppConfiguration {
@@ -41,7 +44,14 @@ export function buildConfiguration(env: Env): AppConfiguration {
     swagger: { enabled: env.SWAGGER_ENABLED },
     reportDir: resolve(process.cwd(), env.REPORT_DIR),
     storage: { bucket: env.S3_BUCKET },
-    auth: { jwksUrl: env.AUTH_JWKS_URL },
+    auth: {
+      jwksUrl: env.AUTH_JWKS_URL,
+      issuer: env.AUTH_ISSUER || undefined,
+      audience: env.AUTH_AUDIENCE || undefined,
+    },
+    secretsKey: env.SECRETS_KEY,
+    allowPrivateTargets: env.ALLOW_PRIVATE_TARGETS,
+    workerConcurrency: env.WORKER_CONCURRENCY,
   };
 }
 

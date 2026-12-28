@@ -8,7 +8,7 @@ import { AppModule } from '@/app.module';
 import { getAppConfig } from '@/config/configuration';
 import { setupSwagger } from '@/swagger';
 
-export const API_PREFIX = 'api';
+export const API_PREFIX = 'api/v1';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -27,7 +27,7 @@ async function bootstrap(): Promise<void> {
 
   app.enableCors({
     origin: config.http.corsOrigins,
-    methods: ['GET', 'POST', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Authorization', 'Content-Type', 'Accept', 'Origin'],
     maxAge: 86400,
   });

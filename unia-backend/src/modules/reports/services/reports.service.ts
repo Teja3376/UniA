@@ -1,6 +1,6 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import { StorageService } from '@/infra/storage/storage.service';
 import { CHECK_STATUS, type CheckStatus } from '@/modules/runs/constants/check-status';
@@ -8,6 +8,7 @@ import type { CheckResultRecord } from '@/modules/runs/dto/check-result.dto';
 
 export const SUMMARY_FILE = 'summary.html';
 export const FAILURES_FILE = 'failures.xlsx';
+export const RESULTS_FILE = 'results.json';
 
 // Workbook columns, in the order the spec asks for; module added at the end.
 const FAILURE_COLUMNS = [
@@ -29,16 +30,24 @@ export function runStorageKey(runId: string, path = ''): string {
 export class ReportsService {
   constructor(private readonly storage: StorageService) {}
 
-  // Writes summary.html + failures.xlsx locally, then copies the whole run folder to Neon storage.
+  // Writes the report files, copies the run folder to storage, then removes the local copy.
   async publish(runId: string, results: CheckResultRecord[], outDir: string): Promise<void> {
     await writeReport(results, outDir);
     await this.storage.uploadDir(outDir, runStorageKey(runId));
+    await rm(outDir, { recursive: true, force: true });
+  }
+
+  async link(runId: string, path: string): Promise<string> {
+    const key = runStorageKey(runId, path);
+    if (!(await this.storage.exists(key))) throw new NotFoundException('File not found. Is the run finished?');
+    return this.storage.signedUrl(key, path === FAILURES_FILE ? `unia-failures-${runId.slice(0, 8)}.xlsx` : undefined);
   }
 }
 
 // Plain function so the self-check script can call it without Nest.
 export async function writeReport(results: CheckResultRecord[], outDir: string): Promise<void> {
   await mkdir(outDir, { recursive: true });
+  await writeFile(join(outDir, RESULTS_FILE), `${JSON.stringify(results, null, 2)}\n`, 'utf8');
   await writeFile(join(outDir, SUMMARY_FILE), renderSummary(results), 'utf8');
 
   const workbook = new ExcelJS.Workbook();

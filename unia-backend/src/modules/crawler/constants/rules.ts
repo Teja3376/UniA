@@ -2,7 +2,7 @@
 
 // Never click a control, or follow a link, whose name matches this.
 export const DANGEROUS_NAME =
-  /\b(log ?out|sign ?out|delete|remove|pay|purchase|buy|subscribe|confirm payment|submit order)\b|google/i;
+  /\b(log ?out|sign ?out|delete|remove|archive|deactivate|pay|purchase|buy|checkout|refund|transfer|subscribe|unsubscribe|send|publish|confirm payment|(submit|place) order)\b|google/i;
 
 export const MAX_BUTTONS_PER_PAGE = 10;
 export const MAX_FIELDS_PER_PAGE = 20;
@@ -127,7 +127,13 @@ export const CHECKED_INPUT_TYPES = [
 ];
 
 function segments(pathname: string): string[] {
-  return pathname.split('/').filter(Boolean).map((s) => decodeURIComponent(s));
+  return pathname.split('/').filter(Boolean).map((s) => {
+    try {
+      return decodeURIComponent(s);
+    } catch {
+      return s; // a stray % is a legal path, just not valid encoding
+    }
+  });
 }
 
 // The module of a page: its first path segment after the prefix every page shares.
@@ -154,3 +160,11 @@ export const ERROR_NODE_SELECTOR =
 
 // How long a run waits for the operator before giving up.
 export const OPERATOR_WAIT_MS = 15 * 60 * 1000;
+
+// "/admin" covers /admin and everything under it, but not /administrators.
+export function isExcluded(pathname: string, excluded: string[]): boolean {
+  return excluded.some((path) => {
+    const base = path.replace(/\/+$/, '');
+    return pathname === base || pathname.startsWith(`${base}/`);
+  });
+}

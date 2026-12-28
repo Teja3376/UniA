@@ -44,7 +44,10 @@ export class StorageService {
     return this.s3
       .send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }))
       .then(() => true)
-      .catch(() => false);
+      .catch((error: { $metadata?: { httpStatusCode?: number } }) => {
+        if (error.$metadata?.httpStatusCode === 404) return false;
+        throw error; // storage being down is not the same as a missing file
+      });
   }
 
   // A short-lived link the browser can open directly.

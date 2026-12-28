@@ -4,8 +4,10 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsOptional,
   IsString,
   IsUrl,
+  Matches,
   Max,
   Min,
   MinLength,
@@ -82,7 +84,7 @@ export class EnvironmentVariables {
 
   @booleanString()
   @IsBoolean()
-  SWAGGER_ENABLED: boolean = true;
+  SWAGGER_ENABLED: boolean = false;
 
   // --- Run output ---------------------------------------------------------
   // Relative to the backend folder. Each run gets runs/<id>/ inside it.
@@ -98,8 +100,34 @@ export class EnvironmentVariables {
 
   // --- Neon Auth ----------------------------------------------------------
   // Every API call must carry a Neon Auth JWT signed by a key in this set.
-  @IsUrl({ require_tld: true, protocols: ['https'], require_protocol: true })
+  @IsUrl({ require_tld: false, protocols: ['https', 'http'], require_protocol: true })
   AUTH_JWKS_URL!: string;
+
+  // Set both once you know the values in your tokens; a token with another issuer or audience is then refused.
+  @IsOptional()
+  @IsString()
+  AUTH_ISSUER?: string;
+
+  @IsOptional()
+  @IsString()
+  AUTH_AUDIENCE?: string;
+
+  // --- Safety -------------------------------------------------------------
+  // 32 random bytes, base64. Encrypts tested-site sign-in details. Create with: openssl rand -base64 32
+  @Matches(/^[A-Za-z0-9+/]{43}=$/, { message: 'SECRETS_KEY must be 32 bytes in base64 (openssl rand -base64 32)' })
+  SECRETS_KEY!: string;
+
+  // Lets runs reach localhost and private networks. Only for testing sites on your own machine.
+  @booleanString()
+  @IsBoolean()
+  ALLOW_PRIVATE_TARGETS: boolean = false;
+
+  // --- Worker -------------------------------------------------------------
+  @toInt()
+  @IsInt()
+  @Min(1)
+  @Max(10)
+  WORKER_CONCURRENCY: number = 2;
 }
 
 export type Env = InstanceType<typeof EnvironmentVariables>;
@@ -115,6 +143,12 @@ export function validateEnv(raw: Record<string, unknown> = process.env): Env {
       .map((e) => `${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`)
       .join('; ');
     throw new Error(`Invalid environment configuration -> ${details}`);
+  }
+
+  const jwks = new URL(instance.AUTH_JWKS_URL);
+  const loopback = ['localhost', '127.0.0.1'].includes(jwks.hostname);
+  if (jwks.protocol !== 'https:' && !(loopback && instance.NODE_ENV !== 'production')) {
+    throw new Error('Invalid environment configuration -> AUTH_JWKS_URL must use https');
   }
 
   return instance;
