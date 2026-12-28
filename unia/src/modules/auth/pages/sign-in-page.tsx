@@ -2,64 +2,61 @@
 
 import { useState, type FormEvent } from 'react';
 
+import { Mark } from '@/components/app-shell';
+import { Button } from '@/components/ui/button';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { authClient } from '@/lib/auth-client';
-import { button, card, fieldLabel, input, primaryButton } from '@/lib/ui';
 
-// Sign in (or create an account) with Neon Auth before using UniA.
-export function SignInPage() {
+export default function SignInPage() {
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const isNew = mode === 'sign-up';
 
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!email || password.length < 8 || (mode === 'sign-up' && !name)) {
-      setError(mode === 'sign-up' ? 'Enter your name, email and a password of 8+ characters' : 'Enter your email and password');
-      return;
-    }
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get('email'));
+    const password = String(form.get('password'));
     setPending(true);
     setError(null);
-    const result =
-      mode === 'sign-in'
-        ? await authClient.signIn.email({ email, password })
-        : await authClient.signUp.email({ email, password, name });
-    setPending(false);
-    if (result.error) setError(result.error.message ?? 'Sign-in failed. Try again.');
-    else setPassword('');
+    try {
+      const result = isNew
+        ? await authClient.signUp.email({ email, password, name: String(form.get('name')) })
+        : await authClient.signIn.email({ email, password });
+      if (result.error) setError(result.error.message ?? 'That didn’t work. Check your details and try again.');
+    } catch {
+      setError('Can’t reach the sign-in service. Check your connection and try again.');
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
-    <section className={`${card} mx-auto mt-10 max-w-sm`}>
-      <h1 className="mb-1 text-lg font-medium">{mode === 'sign-in' ? 'Sign in to UniA' : 'Create your UniA account'}</h1>
-      <p className="mb-4 text-sm text-ink-2">Signed in with Neon Auth.</p>
-      <form onSubmit={submit} className="grid gap-3" noValidate>
-        {mode === 'sign-up' && (
-          <label>
-            <span className={fieldLabel}>Name</span>
-            <input className={input} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-          </label>
-        )}
-        <label>
-          <span className={fieldLabel}>Email</span>
-          <input className={input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="name@company.com" />
-        </label>
-        <label>
-          <span className={fieldLabel}>Password</span>
-          <input className={input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} />
-        </label>
-        {error && <p className="m-0 text-sm text-danger">{error}</p>}
-        <button type="submit" className={`${primaryButton} justify-center`} disabled={pending}>
-          {mode === 'sign-in' ? 'Sign in' : 'Create account'}
-        </button>
-        <button type="button" className={`${button} justify-center`} onClick={() => { setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in'); setError(null); }}>
-          {mode === 'sign-in' ? 'Create an account' : 'I have an account'}
-        </button>
-      </form>
-    </section>
+    <main className="grid min-h-svh place-items-center p-4">
+      <div className="w-full max-w-sm">
+        <Mark />
+        <h1 className="mt-4 text-2xl font-semibold tracking-tight">{isNew ? 'Create your UniA account' : 'Sign in to UniA'}</h1>
+        <form onSubmit={(event) => void submit(event)} className="mt-6">
+          <FieldGroup>
+            {isNew && (
+              <Field><FieldLabel htmlFor="name">Name</FieldLabel><Input id="name" name="name" autoComplete="name" required /></Field>
+            )}
+            <Field><FieldLabel htmlFor="email">Email</FieldLabel><Input id="email" name="email" type="email" autoComplete="email" required /></Field>
+            <Field>
+              <FieldLabel htmlFor="password">Password</FieldLabel>
+              <Input id="password" name="password" type="password" minLength={isNew ? 8 : undefined} autoComplete={isNew ? 'new-password' : 'current-password'} required />
+              {isNew && <FieldDescription>At least 8 characters.</FieldDescription>}
+            </Field>
+            {error && <p role="alert" className="text-sm text-fail">{error}</p>}
+            <Button type="submit" disabled={pending}>{isNew ? 'Create account' : 'Sign in'}</Button>
+            <Button type="button" variant="link" onClick={() => { setMode(isNew ? 'sign-in' : 'sign-up'); setError(null); }}>
+              {isNew ? 'I already have an account' : 'Create an account'}
+            </Button>
+          </FieldGroup>
+        </form>
+      </div>
+    </main>
   );
 }
-
-export default SignInPage;

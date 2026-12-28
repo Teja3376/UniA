@@ -249,14 +249,17 @@ export class RunsService {
        ${scope} AND r.state = 'finished' GROUP BY 1 ORDER BY 1`,
       [organizationId, days],
     );
-    // Failures in the latest finished run of each environment: what is broken now.
+    // What is broken now: failures in the latest finished run of each environment and suite. They are kept
+    // apart because a small suite says nothing about pages only a full run visits.
     const openFailures = await this.db.query(
-      `SELECT c.id, c.run_id AS "runId", c.kind, c.name, c.url, c.actual, c.module, p.name AS "projectName", e.name AS "environmentName",
-              count(*) OVER ()::int AS total
-       FROM environments e JOIN projects p ON p.id = e.project_id
-       JOIN LATERAL (SELECT id FROM runs WHERE environment_id = e.id AND state = 'finished' ORDER BY created_at DESC LIMIT 1) r ON true
-       JOIN check_results c ON c.run_id = r.id AND c.status = 'fail'
-       WHERE p.organization_id = $1 AND p.archived_at IS NULL ORDER BY c.created_at DESC LIMIT 8`,
+      `WITH latest AS (
+         SELECT DISTINCT ON (r.environment_id, r.suite_id) r.id, p.name AS project, e.name AS environment
+         FROM runs r JOIN environments e ON e.id = r.environment_id JOIN projects p ON p.id = r.project_id
+         WHERE p.organization_id = $1 AND p.archived_at IS NULL AND r.state = 'finished'
+         ORDER BY r.environment_id, r.suite_id, r.created_at DESC)
+       SELECT c.id, c.run_id AS "runId", c.kind, c.name, c.url, c.viewport, c.module, l.project AS "projectName",
+              l.environment AS "environmentName", count(*) OVER ()::int AS total
+       FROM latest l JOIN check_results c ON c.run_id = l.id AND c.status = 'fail' ORDER BY c.created_at DESC LIMIT 8`,
       [organizationId],
     );
     const modules = await this.db.query(

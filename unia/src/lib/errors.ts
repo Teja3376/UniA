@@ -1,6 +1,5 @@
 import { isAxiosError } from 'axios';
 
-// Trimmed copy of MoneyTear's error normaliser: same envelope, fewer codes.
 export interface ApiErrorShape {
   status: number | null;
   message: string;
@@ -22,13 +21,15 @@ export class ApiRequestError extends Error {
 const FALLBACK: Record<number, string> = {
   400: 'Check the values and try again.',
   404: 'We couldn’t find that.',
-  409: 'A run is already in progress.',
+  401: 'Your session has ended. Sign in again.',
+  403: 'Your role in this workspace doesn’t allow that.',
+  409: 'Something changed in the meantime. Reload and try again.',
 };
 
 export function normalizeError(error: unknown): ApiErrorShape {
   if (isAxiosError(error)) {
     if (!error.response) {
-      return { status: null, message: 'Can’t reach the UniA API on port 8000. Is the backend running?', fieldErrors: {} };
+      return { status: null, message: 'Can’t reach the UniA server. Check your connection and try again.', fieldErrors: {} };
     }
     const status = error.response.status;
     const data = error.response.data as { message?: unknown; errors?: unknown } | undefined;

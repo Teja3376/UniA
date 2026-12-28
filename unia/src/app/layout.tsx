@@ -1,26 +1,23 @@
 import type { Metadata } from 'next';
+import { Atkinson_Hyperlegible_Next } from 'next/font/google';
 import type { ReactNode } from 'react';
 
-import AppHeader from '@/components/app-header';
-import AuthGate from '@/modules/auth/ui/auth-gate';
-import QueryProvider from '@/providers/query-provider';
+import Providers from '@/providers/providers';
 import './globals.css';
 
+// Drawn to keep 0/O and 1/l/I apart, which matters in paths, codes and selectors.
+const atkinson = Atkinson_Hyperlegible_Next({ subsets: ['latin'], variable: '--font-atkinson', adjustFontFallback: false });
+
 export const metadata: Metadata = {
-  title: 'UniA',
-  description: 'Universal web testing: crawl any site and record what passed and failed.',
+  title: { default: 'UniA', template: '%s | UniA' },
+  description: 'Website testing: map a site, check it and see what changed.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <body className="bg-page text-[15px] text-ink antialiased">
-        <QueryProvider>
-          <div className="mx-auto max-w-[1040px] p-4">
-            <AppHeader />
-            <AuthGate>{children}</AuthGate>
-          </div>
-        </QueryProvider>
+    <html lang="en" className={atkinson.variable} suppressHydrationWarning>
+      <body className="font-sans antialiased">
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

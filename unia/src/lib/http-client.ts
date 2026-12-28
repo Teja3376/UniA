@@ -3,8 +3,7 @@ import { create } from 'axios';
 import { authClient } from './auth-client';
 import { ApiRequestError, normalizeError } from './errors';
 
-// One literal base URL, like MoneyTear. The UniA API runs on port 8000.
-export const API_BASE_URL = 'http://localhost:8000/api';
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api/v1';
 
 export const api = create({
   baseURL: API_BASE_URL,
@@ -26,5 +25,9 @@ api.interceptors.response.use(
   (response) => response,
   (error: unknown) => Promise.reject(new ApiRequestError(normalizeError(error))),
 );
+
+export async function get<T>(path: string, params?: object): Promise<T> {
+  return (await api.get<T>(path, { params })).data;
+}
 
 export default api;

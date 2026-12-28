@@ -1,750 +1,256 @@
 # UniA: full project document
 
-> **For the AI assistant reading this:** you cannot see the repository. This document describes the code as it exists, not a plan. Treat it as the source of truth. If you need the exact contents of a file, ask for it by the path given here instead of guessing. Follow the conventions in section 13 when you propose code. Items in section 14 are known limitations, not features.
+UniA tests websites automatically. This document describes the code as it is now, so a person or an AI assistant can work on it without reading everything first. The product plan it follows is `docs/blueprint.md`; the build plan is `docs/superpowers/plans/2026-12-28-workspace-rebuild.md`.
 
-## Contents
+> **For an AI assistant:** you may not see the repository. Treat this document as the current state, and ask for a file by its path instead of guessing. Section 12 lists what doesn't exist.
 
-1. What UniA is
-2. How a run works, end to end
-3. Tech stack
-4. Folder structure
-5. Setup, scripts and environment variables
-6. Database
-7. REST API
-8. Run lifecycle and state machine
-9. Crawler: discovery, sign-in, modules
-10. The checks
-11. Reports and file storage
-12. Frontend dashboard
-13. Conventions
-14. Known limitations and risks
-15. Glossary
+## 1. What UniA does
 
----
+You add a website you are allowed to test. UniA opens it in a real browser, follows its links, groups the pages into modules and checks them. You watch the run live, look at failures with a screenshot and browser evidence, compare with an earlier run, and download reports. Runs can also start on a schedule or from a CI pipeline.
 
-## 1. What UniA is
-
-UniA is a **universal web testing tool**. An operator pastes the URL of any website. UniA opens it in a real headless Chromium browser, finds its pages, signs in if needed, groups the pages into modules, and tests the modules the operator picks. It records every check as **pass**, **fail** or **skip** and produces a report.
-
-"Universal" means the rules are generic. Nothing in the crawler names a specific product, route or error message, and no test scripts are written per site.
-
-What it checks on each page:
-
-| Kind | Question it answers |
+| Word | Meaning |
 |---|---|
-| `page` | Does the page load with a title or text, and without an uncaught JavaScript error? |
-| `field` | Do form fields reject bad values and accept good ones? |
-| `button` | Can buttons be clicked without an uncaught error? |
-| `api` | Did the fetch/XHR calls seen on the page return 200-399? |
-| `layout` | Does the page fit at 390, 768 and 1440 px wide? |
-| `auth` | Did signing in to the tested site work? |
+| Workspace | A team's private space. Called `organization` in the code and database |
+| Project | One website or app |
+| Environment | One place it runs (development, staging, production), with its own address, limits, safety mode and saved sign-in |
+| Module | A group of pages, normally the first part of the path |
+| Site map | The pages found in an environment; people can rename modules and leave pages out |
+| Suite | A saved choice of checks and modules, plus test cases |
+| Test case | Ordered steps such as open, click, fill and expect |
+| Run | One execution of the checks |
+| Check | One result: passed, failed or skipped |
 
-There are two separate npm projects in one parent folder:
-
-- `unia-backend/`: NestJS API, crawler, database and reports. Port **8000**.
-- `unia/`: Next.js dashboard. Port **3000**.
-
-There are **two different sign-ins**. Do not confuse them:
-
-1. **Operator sign-in**: the person using UniA signs in to the dashboard with Neon Auth. The API requires that JWT on every route.
-2. **Tested-site sign-in**: credentials for the website under test, entered during a run when the crawler finds a login page.
-
----
-
-## 2. How a run works, end to end
+## 2. Architecture
 
 ```
-Operator            Dashboard (3000)            API (8000)                 Chromium
-   | sign in ----------> Neon Auth (JWT)
-   | URL + limits -----> POST /api/runs ---------> create rows, start crawl --> open site
-   |                     poll /runs/current (1s)   discover pages <------------ links
-   | email + password -> POST current/auth ------> (only if a login page) ----> submit login
-   | code -------------> POST current/auth ------> (only if a code screen) ---> submit code
-   | pick modules -----> POST current/modules ---> check each chosen page ----> run checks
-   |                                               write report, upload to S3
-   | results <---------- redirect to /runs/<id>
+Browser ── Next.js dashboard (unia)
+              │ JSON + JWT
+              ▼
+           NestJS API (unia-backend, main.ts) ── Postgres ── Worker (unia-backend, worker.ts)
+              │                                                │
+              └── signed links ── S3-compatible storage ◄──────┤ reports, screenshots
+                                                               ▼
+                                              Chromium ── egress proxy ── tested website
 ```
 
-1. The operator enters a URL, max pages (default 25) and max depth (default 3).
-2. The API finds or creates the **application** (one per URL origin), creates a **run**, and returns immediately. The crawl continues in the background.
-3. **Discovery** visits same-origin links breadth-first and collects URLs. No checks run on pages yet.
-4. If a page has a visible password field, the run pauses for credentials. If a code screen follows, it pauses again for the code.
-5. Pages are grouped into **modules** and the run pauses for the operator to choose which to test.
-6. Every page of the chosen modules is checked. Each result is saved to the database as it happens.
-7. The report files are written locally, then uploaded to object storage.
-8. The dashboard moves to the results page.
-
-Each pause lasts at most **15 minutes**, then the run fails.
-
----
+- The API never opens a browser. It writes a run with state `queued`.
+- The worker claims queued runs with `FOR UPDATE SKIP LOCKED`, sends heartbeats, and starts scheduled runs. Several workers can run at once.
+- Every write a worker makes is fenced: a worker that lost its run can't overwrite it. A run whose worker dies is marked failed.
+- All Chromium traffic goes through a local proxy that refuses private network addresses.
 
 ## 3. Tech stack
 
-Versions are the ranges in each `package.json`.
+- Backend: Node, NestJS 12, TypeScript ES modules with the `@/` alias, TypeORM, Postgres (Neon), Playwright (Chromium), axe-core, ExcelJS, AWS S3 client, `@nestjs/throttler`, oxlint, `node:test`.
+- Frontend: Next.js 16 (App Router), React 19, Tailwind CSS 4, shadcn components on Radix, Motion (formerly Framer Motion), TanStack Query, axios, next-themes, sonner, Recharts, Neon Auth.
 
-### Backend (`unia-backend`)
-
-| Area | Choice |
-|---|---|
-| Framework | NestJS 12 on Express (`@nestjs/common`, `core`, `platform-express` ^12.3.2) |
-| Language | TypeScript ^6.0.3, strict, ES modules (`"type": "module"`), target ES2023 |
-| Browser automation | Playwright ^1.64.1 (Chromium, headless) |
-| Database | PostgreSQL through TypeORM ^1.1.2 and `pg` ^8.23.1; Neon Postgres or a local one |
-| Object storage | S3-compatible Neon storage through `@aws-sdk/client-s3` and `s3-request-presigner` ^3.1161.0 |
-| Auth | `jose` ^6.2.15, verifying Neon Auth JWTs against a JWKS |
-| Validation | `class-validator` ^0.15.1, `class-transformer` ^0.5.1 |
-| Excel | `exceljs` ^4.4.0 |
-| API docs | `@nestjs/swagger` ^12.1.0 |
-| HTTP security | `helmet` ^8.3.0 |
-| Lint / format | `oxlint` (type-aware) and `prettier` |
-
-### Frontend (`unia`)
-
-| Area | Choice |
-|---|---|
-| Framework | Next.js ^16.4.5, App Router |
-| UI | React ^19.3.1 |
-| Styling | Tailwind CSS ^4.3.4 with colour tokens in CSS; no component library |
-| Server state | `@tanstack/react-query` ^5.105.3 |
-| HTTP | `axios` ^1.21.0 |
-| Auth | `@neondatabase/auth` ^0.6.0-beta with `BetterAuthReactAdapter` |
-| Language | TypeScript ^7.0.2, strict |
-
----
-
-## 4. Folder structure
+## 4. Folders
 
 ```
-UniA/
-├── .claude/launch.json              dev server definitions (backend 8000, dashboard 3000)
-├── unia-backend/
-│   ├── .env.example
-│   ├── package.json, nest-cli.json, tsconfig.json, tsconfig.build.json
-│   ├── .oxlintrc.json, .prettierrc
-│   ├── qa-report/runs/<runId>/      local run output (git-ignored)
-│   └── src/
-│       ├── main.ts                  bootstrap: prefix, helmet, CORS, Swagger, listen
-│       ├── app.module.ts            root module; global guard, pipe and filter
-│       ├── swagger.ts
-│       ├── config/
-│       │   ├── validation.ts        env variables, defaults and validation
-│       │   └── configuration.ts     typed AppConfiguration + getAppConfig()
-│       ├── database/
-│       │   ├── data-source.ts       entity and migration lists (registered by hand)
-│       │   ├── cli.ts               run | revert | show | diff
-│       │   └── migrations/1762000000000-InitialSchema.ts
-│       ├── runtime/
-│       │   ├── register-alias.ts    registers the "@/..." import hook for Node
-│       │   └── alias-hooks.ts
-│       ├── scripts/
-│       │   ├── check-rules.ts       self-check for module naming
-│       │   └── check-report.ts      self-check for report output
-│       ├── common/
-│       │   ├── dto/api-error.dto.ts
-│       │   ├── filters/all-exceptions.filter.ts
-│       │   └── pipes/validation.pipe.ts
-│       ├── infra/
-│       │   ├── browser/             BrowserService: the one Chromium process
-│       │   └── storage/             StorageService: S3 upload, exists, signed URL
-│       └── modules/
-│           ├── auth/                NeonJwtVerifier, JwtAuthGuard
-│           ├── applications/        tested websites and their run history
-│           ├── runs/                run lifecycle, live status, results
-│           ├── crawler/             internal, no controller
-│           │   ├── constants/rules.ts
-│           │   └── services/        crawler, auth-step, checks, session
-│           └── reports/             report files and download links
-└── unia/
-    ├── .env.example
-    ├── package.json, next.config.ts, postcss.config.mjs, tsconfig.json
-    └── src/
-        ├── app/                     routes only; each page.tsx renders a module page
-        ├── providers/query-provider.tsx
-        ├── components/              app-header, count-cards, failures-table, status-pill
-        ├── lib/                     http-client, auth-client, errors, query-client, format, ui
-        └── modules/
-            ├── auth/                pages/sign-in-page, ui/auth-gate
-            ├── applications/        hooks, pages, types
-            └── runs/                hooks, pages, types, ui
+unia-backend/src
+  main.ts, app.module.ts      API process
+  worker.ts, core.module.ts   worker process and what both share
+  config, database            settings, migrations
+  infra/browser               starts Chromium
+  infra/network               address policy and egress proxy
+  infra/crypto                encrypts saved sign-ins
+  infra/storage               S3-compatible storage
+  modules/auth                checks the JWT
+  modules/organizations       workspaces, members, invitations, API keys, activity
+  modules/projects            projects, environments, site map, suites, test cases
+  modules/runs                start, list, results, compare, overview
+  modules/crawler             discovery, sign-in, checks, test cases
+  modules/worker              queue, heartbeats
+  modules/schedules, ci, reports
+  tests                       end-to-end tests against a throwaway database
+unia/src
+  app                         routes only
+  components/ui               shadcn components
+  components                  shell, page header, empty and error states
+  modules/<feature>           screens and their data hooks
+  lib, hooks                  HTTP client, formatting, saving
 ```
 
-### Backend module dependencies
+## 5. Running it
 
-```
-RunsModule ──> ApplicationsModule
-           ──> CrawlerModule ──> BrowserModule
-           ──> ReportsModule ──> StorageModule
-AuthModule (its guard is applied globally)
-```
-
-`RunsModule` already imports `ApplicationsModule`, so `ApplicationsService` reads the `runs` and `check_results` tables with raw SQL to avoid a circular import. This is a deliberate, commented shortcut.
-
----
-
-## 5. Setup, scripts and environment variables
-
-### First run
+You need Node, Postgres and three processes: API, worker, dashboard.
 
 ```bash
-# Backend (postinstall also downloads Playwright's Chromium)
-cd unia-backend
-npm install
-cp .env.example .env        # then fill in the values
-npm run migration:run
-npm run start:dev           # http://localhost:8000/api
-
-# Frontend, in a second terminal
-cd unia
-npm install
-cp .env.example .env.local  # then fill in the Neon Auth URL
-npm run dev                 # http://localhost:3000
+cd unia-backend && npm install && cp .env.example .env
 ```
 
-The Node version is not pinned in either `package.json`. The backend scripts use `--env-file-if-exists`, so they need a recent Node release.
+Fill in `.env`, then create the tables. **On a database that already has data, back it up first: see section 13.**
 
-### Backend scripts
+```bash
+npm run migration:run
+```
+
+```bash
+npm run start:dev
+```
+
+```bash
+npm run start:worker
+```
+
+```bash
+cd unia && npm install && cp .env.example .env.local && npm run dev
+```
+
+The dashboard is on http://localhost:3000 and the API on http://localhost:8000/api/v1. Without the worker, runs stay queued.
+
+### Backend settings
+
+| Name | Purpose |
+|---|---|
+| `NODE_ENV`, `PORT` | Mode and port (8000) |
+| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL`, `DB_SSL_REJECT_UNAUTHORIZED` | Postgres |
+| `CORS_ORIGINS` | Allowed dashboard addresses, comma separated |
+| `SWAGGER_ENABLED` | API docs at `/api/docs`; keep off in production |
+| `REPORT_DIR` | Working folder for run files before upload |
+| `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET` | Storage |
+| `AUTH_JWKS_URL` | Public keys of the auth provider |
+| `AUTH_ISSUER`, `AUTH_AUDIENCE` | Accept only tokens from and for this project. Recommended |
+| `SECRETS_KEY` | Encrypts saved sign-ins. `openssl rand -base64 32`. Losing it makes saved sign-ins unreadable |
+| `WORKER_CONCURRENCY` | Runs per worker at the same time (2; about 500 MB each) |
+| `ALLOW_PRIVATE_TARGETS` | Lets runs reach localhost. Only on your own machine |
+
+### Frontend settings
+
+`NEXT_PUBLIC_NEON_AUTH_URL` is the Neon Auth address. `NEXT_PUBLIC_API_URL` is the API address, including `/api/v1`.
+
+### Useful scripts
 
 | Script | What it does |
 |---|---|
-| `start:dev` | Build, then run in watch mode with the alias hook |
-| `build` | `nest build` into `dist/` |
-| `start` / `start:prod` | Run `dist/main.js` |
-| `lint` | `oxlint --type-aware src/` |
-| `format` | Prettier on `src/**/*.ts` |
-| `migration:run` / `migration:revert` / `migration:show` | Database migrations |
-| `check:rules` | Assert-based check of module naming |
-| `check:report` | Assert-based check of the HTML and Excel output |
+| Backend `npm run lint` | Type-aware lint |
+| Backend `TEST_DB_PORT=<port> npm test` | All tests, in a database it creates and drops on a local Postgres |
+| Backend `npm run check:rules`, `check:report` | Quick self-checks |
+| Backend `npm run migration:show`, `migration:revert` | List or undo migrations |
+| Backend `npm run claim -- <user-id> [email]` | Give someone the data from before workspaces |
+| Frontend `npm run typecheck`, `npm run build` | Checks and production build |
 
-`cli.ts` also supports `diff` (print the SQL needed to match the entities), but no npm script exposes it.
+## 6. Access
 
-### Frontend scripts
+People sign in with Neon Auth. The API accepts only JWTs signed by a key in `AUTH_JWKS_URL`. A person's first visit creates their own workspace.
 
-`dev` (port 3000), `build`, `start` (port 3000). There is no lint or test script.
-
-### Backend environment variables
-
-Validated at startup by `config/validation.ts`; an invalid value stops the server.
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `NODE_ENV` | `development` | `development`, `test` or `production` |
-| `PORT` | `8000` | API port |
-| `DB_HOST` | `localhost` | Postgres host |
-| `DB_PORT` | `5432` | Postgres port |
-| `DB_USERNAME` | `postgres` | |
-| `DB_PASSWORD` | empty | |
-| `DB_NAME` | `unia` | |
-| `DB_SSL` | `false` | Turn on for Neon |
-| `DB_SSL_REJECT_UNAUTHORIZED` | `false` | Verify the database certificate |
-| `CORS_ORIGINS` | `http://localhost:3000` | Comma-separated allow-list |
-| `SWAGGER_ENABLED` | `true` | Serve the API docs |
-| `REPORT_DIR` | `qa-report` | Local output folder, relative to the backend folder |
-| `S3_BUCKET` | `assets` | Bucket for run files |
-| `AUTH_JWKS_URL` | **required, no default** | Neon Auth key set; must be https |
-
-Read directly by the AWS SDK, so UniA does **not** validate them: `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`.
-
-### Frontend environment variable
-
-`NEXT_PUBLIC_NEON_AUTH_URL`: the Neon Auth URL. It is public by design.
-
-The API address is **not** an environment variable. It is a constant, `http://localhost:8000/api`, in `unia/src/lib/http-client.ts`.
-
----
-
-## 6. Database
-
-PostgreSQL, three tables. Schema changes happen **only through migrations**: `synchronize` and `migrationsRun` are both `false` and must stay that way. Applied migrations are tracked in `unia_migrations`.
-
-```
-applications 1 ──< runs 1 ──< check_results      (both foreign keys ON DELETE CASCADE)
-```
-
-### `applications`: one tested website
-
-| Column | Type | Notes |
-|---|---|---|
-| `id` | uuid | primary key, `gen_random_uuid()` |
-| `origin` | text | unique; scheme + host + port |
-| `created_at` | timestamptz | default `now()` |
-
-### `runs`: one test run
-
-| Column | Type | Notes |
-|---|---|---|
-| `id` | uuid | primary key |
-| `application_id` | uuid | FK to `applications` |
-| `start_url` | text | |
-| `max_pages` | integer | CHECK > 0 |
-| `max_depth` | integer | CHECK >= 0 |
-| `state` | text | default `running`; CHECK, see section 8 |
-| `selected_modules` | text[] | null until the operator chooses |
-| `pages_checked` | integer | default 0 |
-| `passed`, `failed`, `skipped` | integer | default 0 |
-| `error` | text | nullable |
-| `started_at` | timestamptz | default `now()` |
-| `finished_at` | timestamptz | nullable |
-
-Index: `idx_runs_application_started (application_id, started_at)`.
-
-### `check_results`: one check
-
-| Column | Type | Notes |
-|---|---|---|
-| `id` | uuid | primary key; also the screenshot file name |
-| `run_id` | uuid | FK to `runs` |
-| `module` | text | |
-| `url` | text | path and query, not the full URL |
-| `kind` | text | CHECK: `page`, `api`, `button`, `field`, `layout`, `auth` |
-| `name` | text | the crawler trims it to 200 characters |
-| `viewport` | text | CHECK: `390`, `768`, `1440`, `n/a` |
-| `status` | text | CHECK: `pass`, `fail`, `skip` |
-| `expected` | text | |
-| `actual` | text | the crawler trims it to 500 characters |
-| `screenshot` | text | nullable, for example `shots/<id>.png` |
-| `created_at` | timestamptz | default `now()` |
-
-Indexes: `idx_check_results_run_status (run_id, status)` and `idx_check_results_run_module (run_id, module)`.
-
-Entities and migrations are registered by hand in `database/data-source.ts`. A new entity or migration must be added to the `ENTITIES` or `MIGRATIONS` array there.
-
----
-
-## 7. REST API
-
-- Base URL: `http://localhost:8000/api`
-- Every endpoint below needs `Authorization: Bearer <Neon Auth JWT>`.
-- Swagger UI: `/api/docs`. OpenAPI JSON: `/api/docs-json`. These two are outside the auth guard and open without a token.
-- Unknown body or query properties are rejected with 400 (`whitelist` + `forbidNonWhitelisted`).
-- CORS allows `GET`, `POST` and `OPTIONS` only.
-
-### Endpoints
-
-| Method | Path | Purpose | Returns |
-|---|---|---|---|
-| POST | `/runs` | Start a run | 201 `RunStatus`; 409 if one is active |
-| GET | `/runs/current` | Live status of the current or last run | `RunStatus` |
-| POST | `/runs/current/auth` | Answer the sign-in or code pause | `RunStatus`; 409 if not waiting for it |
-| POST | `/runs/current/modules` | Choose the modules to test | `RunStatus`; 400 unknown module; 409 if not waiting |
-| GET | `/runs/:id` | Run summary with totals per module | `RunSummary` |
-| GET | `/runs/:id/results` | Filtered, paginated checks | `ResultPage` |
-| GET | `/runs/:id/files?path=...` | 5-minute link to a run file | `{ url }`; 404 if not found |
-| GET | `/applications` | Every tested site plus totals | `ApplicationsOverview` |
-| GET | `/applications/:id` | One site and its runs | `ApplicationDetail` |
-
-Routes with `:id` return 400 if it is not a UUID and 404 if it does not exist. `current/auth` returns 400 if neither accepted shape is sent.
-
-In `RunsController`, the `current` routes are declared before `:id` so they match first.
-
-### Request bodies and queries
-
-```ts
-// POST /runs
-{ url: string;        // http or https, max 2000 chars; localhost is allowed
-  maxPages?: number;  // 1-500, default 25
-  maxDepth?: number } // 0-10, default 3
-
-// POST /runs/current/auth: one of the two shapes
-{ email: string; password: string }   // max 320 / 512 chars
-{ otp: string }                       // 3-12 letters or digits
-
-// POST /runs/current/modules
-{ modules: string[] }                 // 1-500 names, each max 200 chars
-
-// GET /runs/:id/results
-?status=pass|fail|skip &module=orders &page=1 &limit=50   // limit 1-500
-
-// GET /runs/:id/files: path must be one of
-failures.xlsx | summary.html | results.json | shots/<uuid>.png
-```
-
-### Response types
-
-```ts
-type CheckKind   = 'page' | 'api' | 'button' | 'field' | 'layout' | 'auth';
-type Viewport    = '390' | '768' | '1440' | 'n/a';
-type CheckStatus = 'pass' | 'fail' | 'skip';
-type RunState    = 'idle' | 'running' | 'waiting_for_credentials' | 'waiting_for_otp'
-                 | 'waiting_for_modules' | 'finished' | 'failed';
-
-interface CheckResult {
-  id: string; module: string; url: string; kind: CheckKind; name: string;
-  viewport: Viewport; status: CheckStatus; expected: string; actual: string;
-  screenshot?: string;
-}
-
-interface ModuleInfo { name: string; pages: number; examples: string[] } // up to 3 examples
-
-interface RunStatus {
-  runId: string | null; applicationId: string | null; origin: string | null;
-  state: RunState;
-  current: string | null;        // for example "field · /settings"
-  passed: number; failed: number; skipped: number;
-  pagesChecked: number; pagesTotal: number;
-  modules: ModuleInfo[] | null;
-  authPage: string | null;       // page that asked for sign-in or a code
-  error: string | null;
-  failures: CheckResult[];       // latest 100, newest last
-}
-
-interface RunSummary {
-  id: string; applicationId: string; origin: string; startUrl: string; state: RunState;
-  maxPages: number; maxDepth: number; selectedModules: string[] | null;
-  pagesChecked: number; passed: number; failed: number; skipped: number;
-  error: string | null; startedAt: string; finishedAt: string | null;
-  modules: { module: string; passed: number; failed: number; skipped: number }[];
-}
-
-interface ResultPage { items: CheckResult[]; page: number; limit: number; total: number }
-
-interface LastRun {
-  id: string; startedAt: string; state: RunState;
-  passed: number; failed: number; skipped: number;
-}
-
-interface ApplicationsOverview {
-  totals: { applications: number; runs: number; checks: number; openFailures: number };
-  items: { id: string; origin: string; runs: number;
-           lastRun: LastRun | null; passRate: number | null }[];
-}
-
-interface ApplicationDetail {
-  id: string; origin: string; runs: number;
-  modules: number; pagesChecked: number; failuresNow: number;  // all from the last run
-  runHistory: (LastRun & { selectedModules: string[] | null; pagesChecked: number;
-                           finishedAt: string | null; error: string | null })[];
-}
-```
-
-- `passRate` = `passed / (passed + failed)` of the last run, rounded, 0-100. Skips are ignored.
-- `openFailures` = failures in each application's last run, added up.
-- `RunSummary` totals are counted from `check_results`, so they are correct even mid-run.
-
-### Error format
-
-Every error uses one envelope:
-
-```json
-{
-  "statusCode": 400,
-  "error": "bad_request",
-  "message": "Validation failed",
-  "requestId": "<uuid, written to the server log for 5xx errors>",
-  "path": "/api/runs",
-  "timestamp": "<ISO-8601>",
-  "errors": { "url": ["url must be an http or https address"] }
-}
-```
-
-`errors` appears only for validation failures. Codes: `bad_request`, `unauthorized`, `not_found`, `conflict`, `service_unavailable`, `internal_server_error`, and `request_failed` for anything else. All 5xx responses say "An unexpected error occurred". The exception filter never copies the request body into the response or the log, so tested-site credentials are not echoed.
-
-### API authentication
-
-`JwtAuthGuard` is global. `NeonJwtVerifier` checks the signature against the JWKS, allows only the `EdDSA` algorithm, requires the `sub` and `exp` claims, and puts `{ userId, email }` on the request. No service currently uses that user.
-
----
-
-## 8. Run lifecycle and state machine
-
-`RunsService` owns the run. It holds **one** `ActiveRun` object in memory, which is what `/runs/current` returns.
-
-```
-idle ──POST /runs──> running ──login page──> waiting_for_credentials ──┐
-                      ^  │ ──code screen──> waiting_for_otp ───────────┤
-                      │  │ ──discovery done─> waiting_for_modules ─────┤
-                      └──│─────────────── operator answers ────────────┘
-                         ├──> finished
-                         └──> failed   (error, sign-in failure, 15-minute timeout, restart)
-```
-
-- `idle` exists only in the API, when no run has started since the server booted. The database never stores it.
-- **Pausing** uses a "waiter": `waitFor()` returns a promise that the matching API call resolves. A timer rejects it after 15 minutes (`OPERATOR_WAIT_MS`).
-- **One at a time:** a second `POST /runs` gets 409 while a run is running or waiting.
-- **Restart:** on startup, any run still marked active is set to `failed` with "Server stopped during the run".
-- **Failed runs still get a report** covering whatever was recorded before the failure. The exception is a run failed by a server restart: its files are never uploaded, so its download buttons return 404.
-
-The crawler does not know about the database. `RunsService` gives it a set of callbacks:
-
-```ts
-interface CrawlHooks {
-  setCurrent(text: string): void;
-  record(check: CheckResultRecord): Promise<void>;
-  waitForCredentials(pagePath: string): Promise<{ email: string; password: string }>;
-  waitForOtp(pagePath: string): Promise<string>;
-  waitForModules(modules: ModuleInfo[]): Promise<string[]>;
-  pageChecked(done: number, total: number): Promise<void>;
-}
-```
-
-`record` updates the live counters, inserts one database row and rewrites `results.json`.
-
----
-
-## 9. Crawler: discovery, sign-in, modules
-
-### Browser
-
-One shared headless Chromium process. Each run gets a **new browser context**, so cookies never carry over between runs. The default viewport is 1440 x 900. One page (tab) is used for the whole run.
-
-### Safety guard
-
-Outside the sign-in step, a request interceptor aborts **main-frame navigations** that are not GET or that leave the site's origin. Popups are closed and JavaScript dialogs are dismissed.
-
-This guard does not block background requests; see section 14.
-
-### Discovery
-
-Breadth-first from the start URL, up to `maxPages` pages and `maxDepth` levels. Links are followed only if they:
-
-- have the same origin (the `#hash` is removed)
-- are not downloads (`download` attribute, or a file extension such as pdf, zip, csv, xlsx, png, mp4, json)
-- do not use `mailto:`, `tel:`, `javascript:`, `data:`, `blob:`, `ftp:` or `file:`
-- do not have a dangerous name, or a logout/sign-out URL
-
-Dangerous names, used for both links and buttons:
-
-```
-/\b(log ?out|sign ?out|delete|remove|pay|purchase|buy|subscribe|confirm payment|submit order)\b|google/i
-```
-
-After a redirect, the page where the browser landed is what gets recorded. A page that fails to load is kept, so its page check can report why.
-
-**Waiting:** page loads allow 30 seconds, then up to 5 seconds for the network to go quiet.
-
-### Signing in to the tested site
-
-`AuthStepService.gate()` runs on each page:
-
-| Result | Meaning |
+| Role | Can |
 |---|---|
-| `clear` | No visible password field; carry on |
-| `signed-in` | It just signed in; discovery continues from wherever the site landed |
-| `login-page` | A login form seen after already signing in; the page is skipped, not asked about again |
+| Viewer | Read everything except keys and activity |
+| Editor | Also start, answer and cancel runs; edit projects, suites and schedules |
+| Admin | Also invite people, manage API keys, rename the workspace, see activity |
+| Owner | Also change roles and remove people |
 
-It fills the first email/username-like field and the password field, then clicks the submit button. If there is none, it clicks a button named like "log in", "continue" or "next"; otherwise it presses Enter.
+Someone outside a workspace gets 404, so ids reveal nothing. A member whose role is too low gets 403. The dashboard hides buttons, but the server decides.
 
-A **code screen** is recognised by any of:
+Invitations are single-use links that expire. The secret comes after `#`, so it doesn't reach server logs. Only hashes of invitation tokens and API keys are stored.
 
-- at least four visible inputs with `maxlength="1"`
-- one numeric-style input with a max length of 4-8
-- the words "otp", "code" or "verification" on the page plus an input that looks like a code field
+## 7. Database
 
-Success means both the password field and the code screen are gone. An `auth` check is recorded either way. If sign-in fails, **the whole run fails**. Auth checks never take a screenshot.
-
-Credentials are held only in memory for the call. UniA does not store, log or report them.
-
-### Module naming
-
-A module is the **first path segment after the prefix shared by every discovered page**.
-
-| Discovered pages | Shared prefix | Modules |
-|---|---|---|
-| `/dashboard`, `/dashboard/users`, `/dashboard/users/7`, `/dashboard/deal-room` | `dashboard` | `dashboard`, `users`, `deal-room` |
-| `/`, `/orders`, `/orders/new`, `/settings/profile` | none | `/`, `orders`, `settings` |
-
-The home page is module `/`. A page outside the prefix keeps its own first segment. The operator sees each module with its page count and up to three example paths.
-
----
-
-## 10. The checks
-
-Per page, in this order: **page → fields → buttons → API calls → layout**. If the page does not load, only the page check is recorded.
-
-Failures get a screenshot, except `auth` checks. If the screenshot itself fails, the check is still recorded without one.
-
-### Page
-
-Fails on a load error, HTTP 400 or higher, no title and no body text, or an uncaught JavaScript error. A page that redirects to the login screen after sign-in is recorded as `skip`.
-
-### Fields
-
-Up to **20** fields are checked out of the first 60 visible controls. Disabled and read-only fields are ignored. Input types covered: email, number, tel, password, text, url, checkbox, radio, plus `textarea` and `select`. Other types (date, file, search and so on) are ignored.
-
-Each value is typed in and the field is blurred. The form is never submitted by this check.
-
-| Field | Must be rejected | Must be accepted | Applies when |
-|---|---|---|---|
-| Code-style input (numeric, or max length 4-8) | letters | digits | always |
-| email | `abc`; also empty if required | `name@example.com` | always |
-| number | `abc` | `1` | always |
-| tel | `abc` | `0501234567` | always |
-| url | `abc` | `https://example.com` | always |
-| password | `123` | `12345678` | required, or has a min length |
-| text, textarea | empty | `Test` | required |
-| select | placeholder option | first real option | required, with an empty-value option |
-| checkbox, radio | unchecked | checked | required and not already checked |
-
-The code-style rule is tested first, so a text, tel, number or password input with a max length of 4-8 uses it. When no rule applies, one `skip` is recorded.
-
-A value counts as **invalid** if the browser's own validity is false, `aria-invalid="true"` is set, or a new visible error message appears nearby. It counts as **rejected** if the browser refuses the value or the field changes it. Either one satisfies "must be rejected". The original value is put back afterwards.
-
-### Buttons
-
-Up to **10** buttons are clicked out of the first 40 visible `button` and `[role="button"]` elements.
-
-Recorded as `skip`, not clicked:
-
-- disabled buttons
-- buttons with a dangerous name (section 9)
-- submit buttons that belong to a form
-
-A click fails if it cannot be performed within 3 seconds or causes an uncaught error. After each click UniA presses Escape, and returns to the page if the click navigated away.
-
-### API calls
-
-Every fetch/XHR response seen while the page loads and while its fields and buttons are tested is recorded, once per method + path + status. 200-399 passes and anything else fails. Calls to other hosts are included, with the host in the name. Calls made during the layout check are not.
-
-### Layout
-
-The page is reloaded at **390, 768 and 1440** px wide. It fails if the page scrolls sideways (more than 1 px over) or the first visible primary button is off-screen horizontally. Map and canvas elements are hidden before measuring, because they often overflow on purpose.
-
----
-
-## 11. Reports and file storage
-
-Files for each run:
-
-| File | Content |
+| Table | Holds |
 |---|---|
-| `results.json` | Every check; rewritten after each one |
-| `summary.html` | Pass/fail/skip totals, by kind and by module |
-| `failures.xlsx` | Failed checks only |
-| `shots/<checkId>.png` | Failure screenshots |
+| `organizations` | Workspaces; `imported` marks the one holding older data |
+| `organization_members` | Person, role |
+| `organization_invitations` | Hashed token, role, expiry |
+| `api_keys` | Hashed CI keys, last use, revoked |
+| `audit_events` | Who did what |
+| `projects` | Name, description, archived date |
+| `environments` | Address, type, safety, excluded paths, limits, encrypted sign-in, who confirmed permission |
+| `pages` | The site map: path, module, excluded |
+| `test_suites`, `test_cases` | Saved checks and steps |
+| `schedules` | Frequency, time, time zone, next run |
+| `runs` | State, configuration copy, counts, worker and heartbeat |
+| `check_results` | One row per check, with evidence |
 
-Workbook columns, in order: `url`, `kind`, `name`, `viewport`, `expected`, `actual`, `screenshot`, `module`.
+Rules in the database itself: a production environment can never be interactive, and roles, states and limits are constrained.
 
-- **Local:** `<REPORT_DIR>/runs/<runId>/`
-- **Object storage:** `unia/runs/<runId>/` in the `S3_BUCKET` bucket
+## 8. API
 
-The upload happens once, at the end of the run. The API never streams files. It returns a **signed URL valid for 5 minutes**, and the path must match an allow-list pattern, so nothing else in the bucket can be requested. The workbook downloads as `unia-failures-<first 8 characters of the id>.xlsx`.
+All paths start with `/api/v1`. Errors look like `{ statusCode, message, errors? }`. Limits: 600 requests a minute, 20 run starts a minute.
 
----
-
-## 12. Frontend dashboard
-
-### Routes
-
-| Route | Page component | Shows |
-|---|---|---|
-| `/` | `applications-page.tsx` | Totals and a table of every tested site |
-| `/applications/[id]` | `application-page.tsx` | One site, its last-run numbers and run history with file links |
-| `/runs/new` | `new-run-page.tsx` | Start form, pauses, live progress. Accepts `?url=` |
-| `/runs/[id]` | `run-results-page.tsx` | Totals, downloads, "Run again", results by module |
-
-`AuthGate` in the root layout wraps every route and shows the sign-in / create-account screen until there is a session.
-
-### The live run page
-
-`/runs/new` changes with the run state:
-
-- `idle`: URL, max pages and max depth form
-- `waiting_for_credentials`: email and password form
-- `waiting_for_otp`: code form
-- `waiting_for_modules`: checkbox list of modules, all selected at first
-- `running`: "page X of Y", the current step, counters and failures as they appear
-- `finished` / `failed`: redirect to `/runs/<id>`, but only in the tab that started the run
-
-### Data fetching
-
-| Hook | Call | Refresh |
-|---|---|---|
-| `useRunStatus` | `GET /runs/current` | every 1 s while active |
-| `useRun` | `GET /runs/:id` | every 2 s while active |
-| `useRunResults` | `GET /runs/:id/results` with `limit=500` | none |
-| `useApplications`, `useApplication` | `GET /applications`, `GET /applications/:id` | none |
-| `useStartRun`, `useSubmitAuth`, `useSelectModules` | the POST routes | write the response into the live-status cache |
-| `useRunFile` | `GET /runs/:id/files` | opens the signed link |
-
-React Query defaults: 5 s stale time, 1 query retry, no mutation retry, no refetch on window focus. Query keys live in one `keys.ts` per module.
-
-### HTTP client and errors
-
-One axios instance with a 20-second timeout. A request interceptor adds the Neon Auth JWT from `session.token`. A response interceptor turns every failure into `ApiRequestError { status, message, fieldErrors }`. Components show `getErrorMessage(error)`.
-
-### Styling
-
-- Tailwind 4 with colour tokens defined in `src/app/globals.css`: `page`, `surface`, `muted`, `ink`, `ink-2`, `ink-3`, `line`, `line-strong`, `accent`, `success`, `danger`, `warning` and their variants.
-- Dark mode follows the operating system through `prefers-color-scheme`. There is no toggle.
-- Shared class strings (`card`, `input`, `button`, `primaryButton`, `fieldLabel`, `hint`) are in `src/lib/ui.ts`.
-- Content width is limited to 1040 px.
-
----
-
-## 13. Conventions
-
-**Both projects**
-
-- TypeScript strict, imports through `@/` mapped to `src/`.
-- Code is grouped by feature under `modules/`.
-- Short comments that explain why. A known shortcut is marked `// shortcut: <limit>, <when to upgrade>`.
-- No TypeScript enums. The backend uses `as const` objects or arrays with a derived type; the frontend uses string-literal unions.
-
-**Backend**
-
-- Module layout: `controllers/`, `services/`, `dto/`, `entities/`, `constants/`.
-- Every request body and query is a class-validator DTO. Responses are documented with Swagger decorators.
-- Only `BrowserService` launches the browser; only `StorageService` talks to S3.
-- Never set `synchronize: true`. Write a migration and register it in `data-source.ts`.
-- Crawler rules stay generic. Never add a site-specific name, route or message to `rules.ts`.
-- Never log, store or return credentials for the tested site.
-
-**Frontend**
-
-- Files in `app/` stay thin and render a page from `modules/<feature>/pages`.
-- One hook per API call, in `modules/<feature>/hooks`.
-- `modules/*/types` mirrors the backend DTOs **by hand**. Change both sides together.
-
-**Automated checks**
-
-There is no unit or end-to-end test suite. The checks are `npm run lint`, `npm run check:rules`, `npm run check:report` and the TypeScript compiler.
-
----
-
-## 14. Known limitations and risks
-
-Found by reading the code. None of these are fixed.
-
-### Security and access
-
-1. **No data ownership.** Runs are not linked to a user. Every signed-in user can see every application and run, and can answer the current run's pauses. The dashboard also offers account creation, so access depends on how sign-up is configured in Neon Auth.
-2. **JWT issuer and audience are not checked.** Marked as a shortcut in the code.
-3. **The server opens any http(s) URL it is given**, including localhost and internal addresses. That is useful for local testing but is a server-side request forgery risk if the API is hosted publicly.
-4. **Testing can change data on the tested site.** The guard blocks non-GET page navigations, not background requests. A button outside the blocked names, such as "Archive" or "Save", can still send a POST through fetch/XHR and is clicked. Field checks type, select and tick real controls, so a form that autosaves can store test values. Prefer test environments and test accounts.
-
-5. **API docs are public by default.** `SWAGGER_ENABLED` defaults to `true` and the docs need no token.
-
-### Behaviour
-
-6. **One run at a time for the whole server.** Live state is in memory, so several API instances would not share it.
-7. **No way to cancel a run.** There is no endpoint or button for it.
-8. **Results lag at the end of a run.** The live state becomes `finished` or `failed` before the upload and the final database update. File links can fail briefly, and a run that just failed can show no reason until the page is reloaded.
-9. **Upload failures are quiet.** They are only logged; the run still shows as finished. Any storage error then appears as "File not found".
-10. **A malformed percent-escape in a path** (such as `/100%`) makes module naming throw, which fails the run.
-11. **The module of an `auth` check can differ** from other rows, because it is recorded during discovery before the shared prefix is known.
-
-### Scale and configuration
-
-12. The application page counts at most 100 runs, because its query has `LIMIT 100`. The overview counts all of them.
-13. The results page loads at most 500 failures per module, with no paging in the UI.
-14. `results.json` is rewritten in full after every check, which slows down on large runs.
-15. Local run folders are never deleted.
-16. The frontend's API URL is hardcoded to localhost, so deployment needs a code change.
-17. There is no deployment configuration or CI in the project, and the project folder is not a git repository.
-
-Some code comments mention a "spec" for the field rules and report columns. That document is not in the repository.
-
----
-
-## 15. Glossary
-
-| Term | Meaning |
+| Area | Routes |
 |---|---|
-| Application | A tested website, identified by its origin |
-| Run | One test session against an application |
-| Module | A group of pages that share a path segment |
-| Check | One recorded test with an expected and an actual value |
-| Operator | The person using the UniA dashboard |
-| Gate | The step that detects and handles a login page |
-| Waiter | The in-memory promise that holds a paused run |
-| OTP | One-time code sent by the tested site |
-| JWKS | The public key set used to verify JWTs |
+| Workspaces | `GET/POST /organizations`, `PATCH /organizations/:id` |
+| People | `GET /organizations/:id/members`, `PATCH/DELETE /organizations/:id/members/:userId`, `POST /organizations/:id/invitations`, `POST /invitations/accept` |
+| Keys and activity | `GET/POST /organizations/:id/api-keys`, `DELETE /organizations/:id/api-keys/:keyId`, `GET /organizations/:id/audit` |
+| Projects | `GET/POST /organizations/:id/projects`, `GET/PATCH /projects/:id` |
+| Environments | `POST /projects/:id/environments`, `PATCH/DELETE /environments/:id`, `PUT/DELETE /environments/:id/login` |
+| Site map | `GET /environments/:id/pages`, `PATCH /pages/:id` |
+| Suites | `GET/POST /projects/:id/suites`, `GET/PATCH/DELETE /suites/:id`, `POST /suites/:id/cases`, `PATCH/DELETE /cases/:id` |
+| Schedules | `GET /organizations/:id/schedules`, `POST /schedules`, `PATCH/DELETE /schedules/:id` |
+| Runs | `POST /runs`, `GET /organizations/:id/runs`, `GET /organizations/:id/overview`, `GET /runs/:id`, `GET /runs/:id/results`, `GET /runs/:id/compare`, `GET /runs/:id/files` |
+| Answering a run | `POST /runs/:id/auth`, `POST /runs/:id/modules`, `POST /runs/:id/cancel` |
+| CI, with an API key | `POST /ci/runs`, `GET /ci/runs/:id` |
+
+A saved sign-in can be replaced or deleted, never read back.
+
+## 9. Run states
+
+```
+queued → running → finalizing → finished
+            ├─ waiting_for_credentials, waiting_for_otp, waiting_for_modules → running
+            ├─ cancelling → cancelled
+            └─ failed
+```
+
+- A pause ends the run if nobody answers within 15 minutes.
+- Runs from a schedule or CI don't wait for a module choice.
+- `finished` means the run completed; failed checks are counted separately.
+- If uploading reports fails, the run still finishes, with a warning.
+
+## 10. Crawling and safety
+
+- **Safe inspection** is the default: UniA only opens pages and signs in. **Interactive** also types into fields and clicks buttons, and is refused for production.
+- Buttons whose name suggests harm (delete, pay, send, log out and similar) are never clicked. This is a name check, so use test data on interactive environments.
+- UniA stays on the environment's own origin, respects the excluded paths and stops at the page and depth limits.
+- Private, loopback and cloud metadata addresses are blocked for the first address, redirects and everything a page loads, including names that later resolve elsewhere.
+- Sign-in details typed during a run are used once and deleted. Query strings are removed from evidence.
+
+| Check | Looks at |
+|---|---|
+| Page loads | Status and script crashes |
+| API calls | Requests the page makes |
+| Layout | Sideways scrolling at 390, 768 and 1440 px |
+| Accessibility | Automated WCAG A and AA rules (axe-core) |
+| Form fields | Validation, interactive only |
+| Buttons | Errors after a click, interactive only |
+| Test cases | Your saved steps |
+
+Each run can produce `summary.html`, `failures.xlsx`, `results.json` and a screenshot per failure. Downloads use short-lived signed links.
+
+## 11. Dashboard
+
+| Route | Screen |
+|---|---|
+| `/` | Failing now, pass rate, modules with most failures, latest runs |
+| `/projects`, `/projects/new`, `/projects/:id` | List, create, and tabs for runs, site map, suites, environments and settings |
+| `/runs`, `/runs/new`, `/runs/:id` | List, start, live run with results, changes and setup |
+| `/suites/:id` | Suite and its test cases |
+| `/schedules`, `/integrations`, `/settings` | Schedules, CI keys and snippets, people and activity |
+| `/invite#token` | Accept an invitation |
+
+The recurring visual is the **check strip**: one mark per check, tall red for failed, short green for passed, hollow for skipped. Colour is never the only signal. Light and dark themes exist, and animation stops for people who ask for reduced motion.
+
+Conventions: use shadcn components from `components/ui`; send changes through `useSave`; send requests through `lib/http-client`; use sentence case and plain words.
+
+## 12. Known limits
+
+Not built: public landing page, AI features, billing, single sign-on, API-description import and API testing, Jira and Slack, visual comparison with a baseline, video, Firefox and WebKit, proof of domain ownership, automatic deletion of old files, performance checks, encryption key rotation.
+
+- "Failing now" uses the latest finished run of each environment and suite. A run limited to a few modules therefore replaces a wider one there.
+- Rate limits are counted per API process.
+- One encryption key covers all saved sign-ins.
+- Automated accessibility rules find only part of the real problems.
+- Permission to test a site is a recorded confirmation, not a technical proof.
+- The dashboard has no automated tests in the repository.
+
+## 13. Moving an existing database
+
+The `Workspace` migration keeps every site, run and result, but changes tables. The old version of the app stops working with the database afterwards.
+
+1. Back up the database, or create a Neon branch, and stop the old API.
+2. Set `SECRETS_KEY`, `AUTH_ISSUER` and `AUTH_AUDIENCE` in the backend, and `NEXT_PUBLIC_API_URL` in the dashboard.
+3. Run `npm run migration:run`. Runs that were active are marked failed.
+4. Start the API, the worker and the dashboard.
+5. Older sites sit in a workspace called "Imported" that nobody can see. Run `npm run claim -- <user-id> [email]` to give it an owner.
+
+Older sites become projects with one environment called "Default", set to production and safe inspection.

@@ -127,6 +127,9 @@ describe('with a worker', { concurrency: 4 }, () => {
     const file = JSON.parse(stored.get(`/test/unia/runs/${id}/results.json`)!.toString());
     assert.equal(file.length, checks.length);
     assert.equal((await user('GET', `/runs/${id}/files?path=summary.html`)).status, 200);
+    const shot = checks.find((c) => c.screenshot).screenshot;
+    const link = await user('GET', `/runs/${id}/files?path=${shot}`);
+    assert.equal((await fetch(link.body.url)).status, 200, 'the stored path opens the screenshot');
     const pages = (await user('GET', `/environments/${environmentId}/pages`)).body;
     assert.deepEqual(pages.map((p: any) => p.path).sort(), ['/', '/100%', '/broken', '/orders', '/orders/new']);
   });
@@ -196,7 +199,9 @@ describe('with a worker', { concurrency: 4 }, () => {
     const { base, items } = (await user('GET', `/runs/${second}/compare`)).body;
     assert.equal(base.id, first);
     assert.deepEqual(items.map((i: any) => [i.name, i.change]), [['Wrong text', 'fixed']]);
-    assert.equal((await user('GET', `/organizations/${org}/overview`)).status, 200);
+    // Fixed in the latest run of the suite, so it is no longer an open failure.
+    const { openFailures } = (await user('GET', `/organizations/${org}/overview`)).body;
+    assert.ok(!openFailures.some((f: any) => f.name === 'Wrong text'));
   });
 
   test('a schedule starts one run, and says why when the site needs a person', async () => {

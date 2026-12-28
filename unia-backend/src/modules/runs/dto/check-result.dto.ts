@@ -23,7 +23,7 @@ export class CheckResultDto {
   @ApiProperty({ enum: CHECK_STATUSES }) status!: CheckStatus;
   @ApiProperty({ example: '200-399' }) expected!: string;
   @ApiProperty({ example: '500' }) actual!: string;
-  @ApiPropertyOptional({ description: 'File name in the run shots folder' }) screenshot?: string;
+  @ApiPropertyOptional({ description: 'Path for GET /runs/:id/files, such as shots/<id>.png' }) screenshot?: string;
   @ApiPropertyOptional({ enum: CLASSIFICATIONS }) classification?: Classification;
   @ApiPropertyOptional() evidence?: Evidence;
   @ApiPropertyOptional() createdAt?: Date;
