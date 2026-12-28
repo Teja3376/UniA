@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import SchedulesPage from '@/modules/schedules/schedules-page';
+import { SchedulesPage } from '@/modules/schedules/pages/SchedulesPage';
 
 export const metadata: Metadata = { title: 'Schedules' };
 

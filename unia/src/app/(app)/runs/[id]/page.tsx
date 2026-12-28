@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import RunPage from '@/modules/runs/run-page';
+import { RunPage } from '@/modules/runs/pages/RunPage';
 
 export const metadata: Metadata = { title: 'Run' };
 

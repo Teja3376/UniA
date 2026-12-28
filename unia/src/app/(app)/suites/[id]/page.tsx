@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import SuitePage from '@/modules/suites/suite-page';
+import { SuitePage } from '@/modules/suites/pages/SuitePage';
 
 export const metadata: Metadata = { title: 'Test suite' };
 

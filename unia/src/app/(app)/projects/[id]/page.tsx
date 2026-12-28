@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import ProjectPage from '@/modules/projects/project-page';
+import { ProjectPage } from '@/modules/projects/pages/ProjectPage';
 
 export const metadata: Metadata = { title: 'Project' };
 

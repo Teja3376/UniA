@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import InvitePage from '@/modules/workspace/invite-page';
+import { InvitePage } from '@/modules/workspace/pages/InvitePage';
 
 export const metadata: Metadata = { title: 'Invitation' };
 

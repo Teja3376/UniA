@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import IntegrationsPage from '@/modules/integrations/integrations-page';
+import { IntegrationsPage } from '@/modules/integrations/pages/IntegrationsPage';
 
 export const metadata: Metadata = { title: 'Integrations' };
 

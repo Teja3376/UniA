@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import NewRunPage from '@/modules/runs/new-run-page';
+import { NewRunPage } from '@/modules/runs/pages/NewRunPage';
 
 export const metadata: Metadata = { title: 'New run' };
 

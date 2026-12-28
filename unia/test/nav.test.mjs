@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { activeHref, bottomItems, NAV_GROUPS, sidebarItems } from '../src/components/nav.ts';
+import { activeHref, bottomItems, NAV_GROUPS, sidebarItems } from '../src/components/navigation/navConfig.ts';
 
 test('an address lights up its own page, and nested pages their parent', () => {
   const items = sidebarItems(true);
