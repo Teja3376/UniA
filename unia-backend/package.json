@@ -1,0 +1,52 @@
+{
+  "name": "unia-backend",
+  "version": "0.0.1",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "postinstall": "playwright install chromium",
+    "build": "nest build",
+    "format": "prettier --write \"src/**/*.ts\"",
+    "start": "npm run start:prod",
+    "start:dev": "npm run build && nest start --watch --exec \"node --env-file-if-exists=.env --import ./dist/runtime/register-alias.js\"",
+    "start:prod": "node --env-file-if-exists=.env --import ./dist/runtime/register-alias.js dist/main.js",
+    "lint": "oxlint --type-aware src/",
+    "check:report": "npm run build && node --import ./dist/runtime/register-alias.js dist/scripts/check-report.js",
+    "migration:run": "npm run build && node --env-file-if-exists=.env --import ./dist/runtime/register-alias.js dist/database/cli.js run",
+    "migration:revert": "npm run build && node --env-file-if-exists=.env --import ./dist/runtime/register-alias.js dist/database/cli.js revert",
+    "migration:show": "npm run build && node --env-file-if-exists=.env --import ./dist/runtime/register-alias.js dist/database/cli.js show",
+    "check:rules": "npm run build && node --import ./dist/runtime/register-alias.js dist/scripts/check-rules.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1161.0",
+    "@aws-sdk/s3-request-presigner": "^3.1161.0",
+    "@nestjs/common": "^12.3.2",
+    "@nestjs/config": "^12.0.1",
+    "@nestjs/core": "^12.3.2",
+    "@nestjs/platform-express": "^12.3.2",
+    "@nestjs/swagger": "^12.1.0",
+    "@nestjs/typeorm": "^12.0.2",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "exceljs": "^4.4.0",
+    "helmet": "^8.3.0",
+    "jose": "^6.2.15",
+    "pg": "^8.23.1",
+    "playwright": "^1.64.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "typeorm": "^1.1.2"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^12.0.11",
+    "@nestjs/schematics": "^12.0.12",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.2",
+    "oxlint": "^1.91.0",
+    "oxlint-tsgolint": "^7.0.2005",
+    "prettier": "^3.9.10",
+    "source-map-support": "^0.5.21",
+    "typescript": "^6.0.3"
+  }
+}

@@ -1,0 +1,54 @@
+@import 'tailwindcss';
+
+/* Color tokens used by the utilities (bg-surface, text-danger, ...). Dark values below. */
+@theme {
+  --color-page: #f6f5f1;
+  --color-surface: #ffffff;
+  --color-muted: #f1efe8;
+  --color-ink: #1f1f1d;
+  --color-ink-2: #5f5e5a;
+  --color-ink-3: #888780;
+  --color-line: rgb(31 31 29 / 0.12);
+  --color-line-strong: rgb(31 31 29 / 0.24);
+  --color-accent: #185fa5;
+  --color-accent-soft: #e6f1fb;
+  --color-on-accent: #ffffff;
+  --color-success: #3b6d11;
+  --color-success-soft: #eaf3de;
+  --color-success-fill: #639922;
+  --color-danger: #a32d2d;
+  --color-danger-soft: #fcebeb;
+  --color-danger-fill: #e24b4a;
+  --color-warning: #854f0b;
+  --color-warning-soft: #faeeda;
+  --color-warning-line: #ef9f27;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-page: #1a1a19;
+    --color-surface: #242422;
+    --color-muted: #2e2e2b;
+    --color-ink: #f1efe8;
+    --color-ink-2: #b4b2a9;
+    --color-line: rgb(241 239 232 / 0.12);
+    --color-line-strong: rgb(241 239 232 / 0.24);
+    --color-accent: #85b7eb;
+    --color-accent-soft: #0c447c;
+    --color-on-accent: #042c53;
+    --color-success: #97c459;
+    --color-success-soft: #27500a;
+    --color-danger: #f09595;
+    --color-danger-soft: #791f1f;
+    --color-warning: #fac775;
+    --color-warning-soft: #633806;
+    --color-warning-line: #ba7517;
+    color-scheme: dark;
+  }
+}
+
+/* Base layer, so utilities like text-ink or text-on-accent win over it. */
+@layer base {
+  a { color: var(--color-accent); }
+  a:hover { text-decoration: underline; }
+}
