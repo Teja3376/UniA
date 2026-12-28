@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import type { Page } from 'playwright';
+import type { CheckKind } from '@/common/constants/check-kind';
+import type { CheckStatus } from '@/common/constants/check-status';
+import type { Viewport } from '@/common/constants/viewport';
+import type { CheckResultRecord, Classification, Evidence } from '@/common/dto/check-result.dto';
 import { moduleOf } from '@/modules/crawler/constants/rules';
-import type { CheckKind } from '@/modules/runs/constants/check-kind';
-import type { CheckStatus } from '@/modules/runs/constants/check-status';
-import type { Viewport } from '@/modules/runs/constants/viewport';
 import type { TestCase } from '@/modules/projects/entities/test-case.entity';
-import type { CheckResultRecord, Classification, Evidence } from '@/modules/runs/dto/check-result.dto';
 import type { ModuleInfo } from '@/modules/runs/entities/run.entity';
 
 export interface Credentials {

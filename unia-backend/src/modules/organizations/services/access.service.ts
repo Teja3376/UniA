@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityTarget, type ObjectLiteral } from 'typeorm';
-import { ROLES, type Role } from '@/modules/organizations/constants';
+import { ROLES, type Role } from '@/common/constants/roles';
 import { AuditEvent } from '@/modules/organizations/entities/audit-event.entity';
 import { Member } from '@/modules/organizations/entities/member.entity';
 import { Project } from '@/modules/projects/entities/project.entity';

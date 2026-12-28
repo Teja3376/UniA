@@ -1,7 +1,7 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
-import type { SafetyMode } from '@/modules/projects/constants/project.constants';
-import type { CheckKind } from '@/modules/runs/constants/check-kind';
-import { RUN_STATE, type RunState } from '@/modules/runs/constants/run-state';
+import type { CheckKind } from '@/common/constants/check-kind';
+import type { SafetyMode } from '@/common/constants/project.constants';
+import { RUN_STATE, type RunState } from '@/common/constants/run-state';
 
 export type RunTrigger = 'manual' | 'schedule' | 'ci';
 

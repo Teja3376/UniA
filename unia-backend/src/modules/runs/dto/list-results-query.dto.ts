@@ -1,8 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
-import { CHECK_KINDS, type CheckKind } from '@/modules/runs/constants/check-kind';
-import { CHECK_STATUSES, type CheckStatus } from '@/modules/runs/constants/check-status';
+import { CHECK_KINDS, type CheckKind } from '@/common/constants/check-kind';
+import { CHECK_STATUSES, type CheckStatus } from '@/common/constants/check-status';
 
 export class ListResultsQueryDto {
   @ApiPropertyOptional({ enum: CHECK_STATUSES })

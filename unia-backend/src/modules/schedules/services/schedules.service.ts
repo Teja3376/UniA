@@ -1,12 +1,12 @@
 import { HttpException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, LessThanOrEqual } from 'typeorm';
-import type { AuthenticatedUser } from '@/modules/auth/services/neon-jwt.verifier';
+import { ACTIVE_RUN_STATES } from '@/common/constants/run-state';
+import type { AuthenticatedUser } from '@/common/types/authenticated-user';
+import { actorOf } from '@/common/utils/actor-of';
 import { AccessService } from '@/modules/organizations/services/access.service';
-import { actorOf } from '@/modules/organizations/services/organizations.service';
 import { Environment } from '@/modules/projects/entities/environment.entity';
 import { TestSuite } from '@/modules/projects/entities/test-suite.entity';
-import { ACTIVE_RUN_STATES } from '@/modules/runs/constants/run-state';
 import { Run } from '@/modules/runs/entities/run.entity';
 import { RunsService } from '@/modules/runs/services/runs.service';
 import type { ScheduleDto, UpdateScheduleDto } from '@/modules/schedules/dto/schedule.dto';

@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
-import type { Role } from '@/modules/organizations/constants';
+import type { Role } from '@/common/constants/roles';
 
 // A single-use link. Only the hash of its token is stored.
 @Entity({ name: 'organization_invitations' })

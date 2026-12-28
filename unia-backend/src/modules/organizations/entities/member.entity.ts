@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
-import type { Role } from '@/modules/organizations/constants';
+import type { Role } from '@/common/constants/roles';
 
 @Entity({ name: 'organization_members' })
 export class Member {

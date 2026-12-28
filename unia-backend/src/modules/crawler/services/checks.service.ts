@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import axe from 'axe-core';
 import type { Locator, Page, Response } from 'playwright';
+import type { CheckKind } from '@/common/constants/check-kind';
+import { LAYOUT_WIDTHS, type Viewport } from '@/common/constants/viewport';
 import {
   CHECKED_INPUT_TYPES,
   DANGEROUS_NAME,
@@ -22,8 +24,6 @@ import {
   settle,
   type CrawlSession,
 } from '@/modules/crawler/services/session';
-import type { CheckKind } from '@/modules/runs/constants/check-kind';
-import { LAYOUT_WIDTHS, type Viewport } from '@/modules/runs/constants/viewport';
 
 interface ApiCall {
   name: string;

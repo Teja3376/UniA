@@ -1,12 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import type { AuthenticatedUser } from '@/common/types/authenticated-user';
 import { getAppConfig } from '@/config/configuration';
-
-export interface AuthenticatedUser {
-  userId: string;
-  email: string | null;
-}
 
 // Checks a Neon Auth JWT: signature against the JWKS (keys cached and refreshed by jose), and expiry.
 @Injectable()

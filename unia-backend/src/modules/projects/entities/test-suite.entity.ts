@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
-import type { CheckKind } from '@/modules/runs/constants/check-kind';
+import type { CheckKind } from '@/common/constants/check-kind';
 
 // Saved coverage: automatic checks on some modules, plus test cases.
 @Entity({ name: 'test_suites' })

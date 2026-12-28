@@ -2,7 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 // Either { email, password } or { otp }. Values are handed straight to the waiting crawler
-// and never stored, logged or echoed back.
+// (encrypted, and deleted once read) and never logged or echoed back.
 export class SubmitAuthDto {
   @ApiPropertyOptional({ description: 'Email or username for the site under test' })
   @IsOptional()

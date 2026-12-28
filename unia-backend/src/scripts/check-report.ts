@@ -4,8 +4,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import ExcelJS from 'exceljs';
+import type { CheckResultRecord } from '@/common/dto/check-result.dto';
 import { FAILURES_FILE, SUMMARY_FILE, writeReport } from '@/modules/reports/services/reports.service';
-import type { CheckResultRecord } from '@/modules/runs/dto/check-result.dto';
 
 // Build-order step 1: one pass, one fail, one skip → three counts in the HTML, one workbook row.
 const base = { module: 'orders', url: '/orders', viewport: 'n/a' as const, expected: 'x', actual: 'x' };

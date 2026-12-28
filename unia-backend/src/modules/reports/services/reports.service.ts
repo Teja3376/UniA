@@ -2,9 +2,9 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import ExcelJS from 'exceljs';
+import { CHECK_STATUS, type CheckStatus } from '@/common/constants/check-status';
+import type { CheckResultRecord } from '@/common/dto/check-result.dto';
 import { StorageService } from '@/infra/storage/storage.service';
-import { CHECK_STATUS, type CheckStatus } from '@/modules/runs/constants/check-status';
-import type { CheckResultRecord } from '@/modules/runs/dto/check-result.dto';
 
 export const SUMMARY_FILE = 'summary.html';
 export const FAILURES_FILE = 'failures.xlsx';

@@ -1,9 +1,11 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, IsNull, MoreThan } from 'typeorm';
-import type { AuthenticatedUser } from '@/modules/auth/services/neon-jwt.verifier';
-import type { Role } from '@/modules/organizations/constants';
+import type { Role } from '@/common/constants/roles';
+import type { AuthenticatedUser } from '@/common/types/authenticated-user';
+import { actorOf } from '@/common/utils/actor-of';
+import { hashToken } from '@/common/utils/hash-token';
 import { ApiKey } from '@/modules/organizations/entities/api-key.entity';
 import { AuditEvent } from '@/modules/organizations/entities/audit-event.entity';
 import { Invitation } from '@/modules/organizations/entities/invitation.entity';
@@ -12,9 +14,6 @@ import { Organization } from '@/modules/organizations/entities/organization.enti
 import { AccessService } from '@/modules/organizations/services/access.service';
 
 const INVITE_DAYS = 7;
-
-export const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex');
-export const actorOf = (user: AuthenticatedUser): string => user.email ?? user.userId;
 
 export interface MyWorkspace {
   id: string;

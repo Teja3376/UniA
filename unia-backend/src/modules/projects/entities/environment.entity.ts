@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
-import type { EnvironmentType, SafetyMode } from '@/modules/projects/constants/project.constants';
+import type { EnvironmentType, SafetyMode } from '@/common/constants/project.constants';
 
 // One deployment of a project.
 @Entity({ name: 'environments' })

@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn, VersionColumn } from 'typeorm';
-import type { Priority, TestStep } from '@/modules/projects/constants/project.constants';
+import type { Priority, TestStep } from '@/common/constants/project.constants';
 
 @Entity({ name: 'test_cases' })
 export class TestCase {

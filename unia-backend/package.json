@@ -20,7 +20,7 @@
     "start:worker": "node --env-file-if-exists=.env --import ./dist/runtime/register-alias.js dist/worker.js",
     "start:worker:dev": "node --env-file-if-exists=.env --import ./dist/runtime/register-alias.js --watch dist/worker.js",
     "claim": "npm run build && node --env-file-if-exists=.env --import ./dist/runtime/register-alias.js dist/scripts/claim.js",
-    "test": "npm run build && node --import ./dist/runtime/register-alias.js --test \"dist/tests/*.test.js\""
+    "test": "npm run build && node --import ./dist/runtime/register-alias.js --test \"dist/**/*.test.js\""
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1161.0",

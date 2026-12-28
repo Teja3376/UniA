@@ -1,8 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
-import { SELECTABLE_KINDS, type CheckKind } from '@/modules/runs/constants/check-kind';
-import { RUN_STATES, type RunState } from '@/modules/runs/constants/run-state';
+import { SELECTABLE_KINDS, type CheckKind } from '@/common/constants/check-kind';
+import { RUN_STATES, type RunState } from '@/common/constants/run-state';
 
 export class StartRunDto {
   @ApiProperty() @IsUUID() environmentId!: string;

@@ -10,7 +10,7 @@
   "overrides": [
     {
       "files": [
-        "src/tests/**"
+        "src/**/tests/**"
       ],
       "rules": {
         "typescript/no-floating-promises": "off",

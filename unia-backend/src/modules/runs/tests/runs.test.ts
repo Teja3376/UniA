@@ -61,7 +61,7 @@ test('a queued run can be cancelled, and two workers never take the same run', a
   assert.equal((await read(cancelled)).state, 'cancelled');
 
   const ids = await Promise.all(Array.from({ length: 6 }, () => start({ environmentId })));
-  const { RunWorker } = await import('@/modules/worker/run-worker.service');
+  const { RunWorker } = await import('@/modules/worker/services/run-worker.service');
   const claimers = ['a', 'b', 'c'].map((id) => Object.assign(Object.create(RunWorker.prototype), { id, db }));
   const claimed = (await Promise.all([...claimers, ...claimers, ...claimers].map((w) => w.claim()))).filter(Boolean).map((r: any) => r.id);
   assert.deepEqual(claimed.sort(), ids.sort());

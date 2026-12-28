@@ -1,6 +1,5 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
-import type { AuthenticatedRequest } from '@/modules/auth/guards/jwt-auth.guard';
-import type { AuthenticatedUser } from '@/modules/auth/services/neon-jwt.verifier';
+import type { AuthenticatedRequest, AuthenticatedUser } from '@/common/types/authenticated-user';
 
 export const CurrentUser = createParamDecorator(
   (_: unknown, context: ExecutionContext): AuthenticatedUser =>

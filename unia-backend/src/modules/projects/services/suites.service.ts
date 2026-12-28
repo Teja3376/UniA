@@ -1,10 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import type { AuthenticatedUser } from '@/modules/auth/services/neon-jwt.verifier';
-import type { Role } from '@/modules/organizations/constants';
+import type { Role } from '@/common/constants/roles';
+import type { AuthenticatedUser } from '@/common/types/authenticated-user';
+import { actorOf } from '@/common/utils/actor-of';
 import { AccessService } from '@/modules/organizations/services/access.service';
-import { actorOf } from '@/modules/organizations/services/organizations.service';
 import type { CaseDto, SuiteDto, UpdateCaseDto, UpdateSuiteDto } from '@/modules/projects/dto/project.dto';
 import { TestCase } from '@/modules/projects/entities/test-case.entity';
 import { TestSuite } from '@/modules/projects/entities/test-suite.entity';

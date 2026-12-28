@@ -4,11 +4,11 @@ import {
   ArrayMaxSize, ArrayNotEmpty, Equals, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUrl, Length, Matches,
   Max, MaxLength, Min, ValidateIf, ValidateNested,
 } from 'class-validator';
+import { SELECTABLE_KINDS, type CheckKind } from '@/common/constants/check-kind';
 import {
   ENVIRONMENT_TYPES, PRIORITIES, SAFETY_MODES, STEP_ACTIONS,
   type EnvironmentType, type Priority, type SafetyMode, type StepAction,
-} from '@/modules/projects/constants/project.constants';
-import { SELECTABLE_KINDS, type CheckKind } from '@/modules/runs/constants/check-kind';
+} from '@/common/constants/project.constants';
 
 const URL_RULE = { protocols: ['http', 'https'], require_protocol: true, require_tld: false };
 

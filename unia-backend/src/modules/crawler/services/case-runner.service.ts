@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { Locator, Page } from 'playwright';
+import { INTERACTIVE_STEPS, type TestStep } from '@/common/constants/project.constants';
 import { DANGEROUS_NAME } from '@/modules/crawler/constants/rules';
 import { AuthStepService } from '@/modules/crawler/services/auth-step.service';
 import { firstLine, pathOf, record, settle, type CrawlOptions, type CrawlSession } from '@/modules/crawler/services/session';
-import { INTERACTIVE_STEPS, type TestStep } from '@/modules/projects/constants/project.constants';
 import type { TestCase } from '@/modules/projects/entities/test-case.entity';
 
 const STEP_TIMEOUT = 10_000;

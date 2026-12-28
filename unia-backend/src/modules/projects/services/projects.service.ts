@@ -1,11 +1,12 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, QueryFailedError, type EntityManager } from 'typeorm';
+import type { AuthenticatedUser } from '@/common/types/authenticated-user';
+import { actorOf } from '@/common/utils/actor-of';
+import { loginContext } from '@/infra/crypto/contexts';
 import { SecretBox } from '@/infra/crypto/secret-box.service';
 import { TargetPolicy } from '@/infra/network/target-policy.service';
-import type { AuthenticatedUser } from '@/modules/auth/services/neon-jwt.verifier';
 import { AccessService } from '@/modules/organizations/services/access.service';
-import { actorOf } from '@/modules/organizations/services/organizations.service';
 import type {
   CreateEnvironmentDto, CreateProjectDto, SaveLoginDto, UpdateEnvironmentDto, UpdatePageDto, UpdateProjectDto,
 } from '@/modules/projects/dto/project.dto';
@@ -14,7 +15,6 @@ import { PageEntry } from '@/modules/projects/entities/page.entity';
 import { Project } from '@/modules/projects/entities/project.entity';
 
 const PRODUCTION_RULE = 'Production environments always use safe inspection';
-export const loginContext = (environmentId: string): string => `login:${environmentId}`;
 
 @Injectable()
 export class ProjectsService {

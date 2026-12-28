@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { CHECK_KINDS, type CheckKind } from '@/modules/runs/constants/check-kind';
-import { CHECK_STATUSES, type CheckStatus } from '@/modules/runs/constants/check-status';
-import { VIEWPORTS, type Viewport } from '@/modules/runs/constants/viewport';
+import { CHECK_KINDS, type CheckKind } from '@/common/constants/check-kind';
+import { CHECK_STATUSES, type CheckStatus } from '@/common/constants/check-status';
+import { VIEWPORTS, type Viewport } from '@/common/constants/viewport';
 
 export const CLASSIFICATIONS = ['application', 'authentication', 'network', 'timeout', 'test', 'inconclusive'] as const;
 export type Classification = (typeof CLASSIFICATIONS)[number];

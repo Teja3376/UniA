@@ -7,21 +7,20 @@ import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@ne
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
+import { INTERACTIVE_KINDS } from '@/common/constants/check-kind';
+import { HELD_STATES, RUN_STATE, WORKING_STATES, type RunState } from '@/common/constants/run-state';
+import type { CheckResultRecord } from '@/common/dto/check-result.dto';
 import { getAppConfig } from '@/config/configuration';
+import { inputContext, loginContext } from '@/infra/crypto/contexts';
 import { SecretBox } from '@/infra/crypto/secret-box.service';
 import { OPERATOR_WAIT_MS } from '@/modules/crawler/constants/rules';
 import { CrawlerService } from '@/modules/crawler/services/crawler.service';
 import { firstLine, type CrawlHooks, type Credentials, type FoundPage } from '@/modules/crawler/services/session';
-import { INTERACTIVE_KINDS } from '@/modules/runs/constants/check-kind';
 import { Environment } from '@/modules/projects/entities/environment.entity';
 import { TestCase } from '@/modules/projects/entities/test-case.entity';
-import { loginContext } from '@/modules/projects/services/projects.service';
 import { ReportsService } from '@/modules/reports/services/reports.service';
-import { HELD_STATES, RUN_STATE, WORKING_STATES, type RunState } from '@/modules/runs/constants/run-state';
-import type { CheckResultRecord } from '@/modules/runs/dto/check-result.dto';
 import { CheckResult } from '@/modules/runs/entities/check-result.entity';
 import { Run } from '@/modules/runs/entities/run.entity';
-import { inputContext } from '@/modules/runs/services/runs.service';
 import { SchedulesService } from '@/modules/schedules/services/schedules.service';
 
 const POLL_MS = 1_000;

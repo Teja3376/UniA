@@ -1,10 +1,8 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { Request } from 'express';
 import { IS_PUBLIC } from '@/common/decorators/public.decorator';
-import { NeonJwtVerifier, type AuthenticatedUser } from '@/modules/auth/services/neon-jwt.verifier';
-
-export type AuthenticatedRequest = Request & { user?: AuthenticatedUser };
+import type { AuthenticatedRequest } from '@/common/types/authenticated-user';
+import { NeonJwtVerifier } from '@/modules/auth/services/neon-jwt.verifier';
 
 // Global: every API route needs `Authorization: Bearer <Neon Auth JWT>`.
 @Injectable()

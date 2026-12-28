@@ -2,8 +2,8 @@ import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { Request } from 'express';
 import { DataSource, IsNull } from 'typeorm';
+import { hashToken } from '@/common/utils/hash-token';
 import { ApiKey } from '@/modules/organizations/entities/api-key.entity';
-import { hashToken } from '@/modules/organizations/services/organizations.service';
 
 export type CiRequest = Request & { apiKey: ApiKey };
 

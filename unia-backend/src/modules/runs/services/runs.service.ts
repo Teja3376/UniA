@@ -1,16 +1,17 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In, type FindOptionsWhere } from 'typeorm';
+import { CHECK_KIND, INTERACTIVE_KINDS, type CheckKind } from '@/common/constants/check-kind';
+import { ACTIVE_RUN_STATES, RUN_STATE, WORKING_STATES, type RunState } from '@/common/constants/run-state';
+import type { AuthenticatedUser } from '@/common/types/authenticated-user';
+import { actorOf } from '@/common/utils/actor-of';
+import { inputContext } from '@/infra/crypto/contexts';
 import { SecretBox } from '@/infra/crypto/secret-box.service';
-import type { AuthenticatedUser } from '@/modules/auth/services/neon-jwt.verifier';
 import { AccessService } from '@/modules/organizations/services/access.service';
-import { actorOf } from '@/modules/organizations/services/organizations.service';
 import { Environment } from '@/modules/projects/entities/environment.entity';
 import { Project } from '@/modules/projects/entities/project.entity';
 import { TestSuite } from '@/modules/projects/entities/test-suite.entity';
 import { ReportsService } from '@/modules/reports/services/reports.service';
-import { CHECK_KIND, INTERACTIVE_KINDS, type CheckKind } from '@/modules/runs/constants/check-kind';
-import { ACTIVE_RUN_STATES, RUN_STATE, WORKING_STATES, type RunState } from '@/modules/runs/constants/run-state';
 import type { ListResultsQueryDto } from '@/modules/runs/dto/list-results-query.dto';
 import type { ListRunsQueryDto, StartRunDto } from '@/modules/runs/dto/start-run.dto';
 import type { SubmitAuthDto } from '@/modules/runs/dto/submit-auth.dto';
@@ -19,7 +20,6 @@ import { Run, type RunTrigger } from '@/modules/runs/entities/run.entity';
 
 const MAX_ACTIVE_RUNS = 10;
 const DEFAULT_KINDS: CheckKind[] = ['page', 'api', 'layout', 'a11y'];
-export const inputContext = (runId: string): string => `run-input:${runId}`;
 
 export interface NewRun extends StartRunDto {
   trigger: RunTrigger;

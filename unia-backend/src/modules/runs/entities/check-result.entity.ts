@@ -7,11 +7,11 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import type { CheckKind } from '@/common/constants/check-kind';
+import type { CheckStatus } from '@/common/constants/check-status';
+import type { Viewport } from '@/common/constants/viewport';
+import type { Classification, Evidence } from '@/common/dto/check-result.dto';
 import { Run } from '@/modules/runs/entities/run.entity';
-import type { CheckKind } from '@/modules/runs/constants/check-kind';
-import type { CheckStatus } from '@/modules/runs/constants/check-status';
-import type { Classification, Evidence } from '@/modules/runs/dto/check-result.dto';
-import type { Viewport } from '@/modules/runs/constants/viewport';
 
 @Entity({ name: 'check_results', schema: 'public' })
 @Index('idx_check_results_run_status', ['runId', 'status'])

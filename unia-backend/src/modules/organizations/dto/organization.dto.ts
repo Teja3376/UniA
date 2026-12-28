@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsString, Length } from 'class-validator';
-import { INVITE_ROLES, ROLES, type Role } from '@/modules/organizations/constants';
+import { INVITE_ROLES, ROLES, type Role } from '@/common/constants/roles';
 
 export class NameDto {
   @ApiProperty() @IsString() @Length(1, 100) name!: string;
