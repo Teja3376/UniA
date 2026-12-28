@@ -42,7 +42,7 @@ function SignIn({ run }: { run: Run }) {
       <form onSubmit={submit} className="mt-3 grid max-w-2xl items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
         <Field><FieldLabel htmlFor="login">Email or username</FieldLabel><Input id="login" name="login" autoComplete="off" className="bg-card" required /></Field>
         <Field><FieldLabel htmlFor="site-password">Password</FieldLabel><Input id="site-password" name="site-password" type="password" autoComplete="off" className="bg-card" required /></Field>
-        <Button type="submit" disabled={answer.isPending}>Sign in</Button>
+        <Button type="submit" loading={answer.isPending}>Sign in</Button>
       </form>
       <p className="mt-2 text-sm">Used once for this run, then deleted. Use a test account.</p>
       <FormError error={answer.error} />
@@ -56,7 +56,7 @@ function Code({ run }: { run: Run }) {
     <Frame title="The site sent a one-time code">
       <form className="mt-3 flex items-end gap-3" onSubmit={(event) => { event.preventDefault(); answer.mutate(String(new FormData(event.currentTarget).get('otp')).trim()); }}>
         <Field className="w-44"><FieldLabel htmlFor="otp">Code</FieldLabel><Input id="otp" name="otp" autoComplete="one-time-code" pattern="\s*[A-Za-z0-9]{3,12}\s*" title="3 to 12 letters or digits" className="bg-card text-lg tracking-widest" autoFocus required /></Field>
-        <Button type="submit" disabled={answer.isPending}>Continue</Button>
+        <Button type="submit" loading={answer.isPending}>Continue</Button>
       </form>
       <FormError error={answer.error} />
     </Frame>
@@ -82,8 +82,8 @@ function Modules({ runId, modules }: { runId: string; modules: ModuleInfo[] }) {
         ))}
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button disabled={chosen.length === 0 || answer.isPending} onClick={() => answer.mutate(chosen)}>Test {plural(pages, 'page')}</Button>
-        <Button variant="ghost" onClick={() => setChosen(all ? [] : modules.map((m) => m.name))}>{all ? 'Clear all' : 'Select all'}</Button>
+        <Button loading={answer.isPending} disabled={chosen.length === 0} onClick={() => answer.mutate(chosen)}>Test {plural(pages, 'page')}</Button>
+        <Button variant={all ? 'ghost' : 'secondary'} onClick={() => setChosen(all ? [] : modules.map((m) => m.name))}>{all ? 'Clear all' : 'Select all'}</Button>
       </div>
       <FormError error={answer.error} />
     </Frame>

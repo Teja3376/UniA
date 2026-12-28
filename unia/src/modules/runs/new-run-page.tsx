@@ -115,7 +115,7 @@ function Setup({ environment, suites, initialSuite }: { environment: Environment
             {willType ? 'This run may type and click, which can change data on the site.' : 'Nothing is typed or clicked except to sign in.'}
           </p>
           <FormError error={start.error} />
-          <Button type="submit" disabled={start.isPending || (!suite && kinds.length === 0)}>Start run</Button>
+          <Button type="submit" loading={start.isPending} disabled={!suite && kinds.length === 0}>Start run</Button>
         </div>
       </Panel>
     </form>

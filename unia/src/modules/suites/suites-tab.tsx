@@ -19,7 +19,7 @@ export default function SuitesTab({ project, editable }: { project: Project; edi
   const router = useRouter();
   const { data: suites, error, refetch } = useSuites(project.id);
   if (!suites) return error ? <ErrorState error={error} retry={() => void refetch()} /> : <Loading />;
-  const create = editable && <SuiteDialog projectId={project.id} trigger={<Button variant="outline" className="bg-card">New test suite</Button>} onSaved={(id) => router.push(`/suites/${id}`)} />;
+  const create = editable && <SuiteDialog projectId={project.id} trigger={<Button variant="secondary">New test suite</Button>} onSaved={(id) => router.push(`/suites/${id}`)} />;
   if (suites.length === 0) return <EmptyState icon={ClipboardList} title="No test suites yet" action={create}>Save a set of checks and steps to repeat them by hand, on a schedule or from a pipeline.</EmptyState>;
   return (
     <div className="grid gap-4">

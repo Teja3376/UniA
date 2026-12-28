@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, ListChecks, TriangleAlert, WifiOff } from 'lucide-react';
+import { ChevronDown, Download, ListChecks, RotateCcw, TriangleAlert, WifiOff } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -48,7 +48,8 @@ function RunView({ run, offline }: { run: Run; offline: boolean }) {
     <>
       <PageHeader
         title={<span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1">{run.projectName}<span className="text-lg"><RunStateLabel state={run.state} failed={run.failed} /></span></span>}
-        back={{ href: `/projects/${run.projectId}`, label: 'Project' }}
+        parents={[{ href: '/projects', label: 'Projects' }, { href: `/projects/${run.projectId}`, label: run.projectName }]}
+        current={`Run from ${formatDate(run.createdAt)}`}
         description={<>{run.environmentName}{run.suiteName && `, suite ${run.suiteName}`}. <span className="break-all">{run.startUrl}</span></>}
         actions={<Actions run={run} editable={editable} />}
       />
@@ -104,7 +105,7 @@ function Actions({ run, editable }: { run: Run; editable: boolean }) {
   }
   if (isActive(run.state)) {
     return editable && canCancel(run.state) && (
-      <Confirm trigger={<Button variant="outline" className="bg-card" disabled={cancel.isPending}>Cancel run</Button>} title="Cancel this run?" action="Cancel run" onConfirm={() => cancel.mutate()}>
+      <Confirm trigger={<Button variant="destructive" loading={cancel.isPending}>Cancel run</Button>} title="Cancel this run?" action="Cancel run" onConfirm={() => cancel.mutate()}>
         Results so far are kept.
       </Confirm>
     );
@@ -114,7 +115,7 @@ function Actions({ run, editable }: { run: Run; editable: boolean }) {
     <>
       {run.finishedAt && !run.warning && (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button variant="outline" className="bg-card">Report<ChevronDown aria-hidden /></Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><Button variant="secondary" leadingIcon={<Download aria-hidden />} trailingIcon={<ChevronDown aria-hidden />}>Report</Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => void download('summary.html')}>Open summary page</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void download('failures.xlsx')}>Download failures (Excel)</DropdownMenuItem>
@@ -124,7 +125,8 @@ function Actions({ run, editable }: { run: Run; editable: boolean }) {
       )}
       {editable && (
         <Button
-          disabled={rerun.isPending}
+          leadingIcon={<RotateCcw aria-hidden />}
+          loading={rerun.isPending}
           onClick={() => rerun.mutate({
             environmentId: run.environmentId, maxPages: run.maxPages, maxDepth: run.maxDepth,
             ...(run.suiteId ? { suiteId: run.suiteId } : { kinds: kinds.length > 0 ? kinds : undefined, modules: run.selectedModules ?? undefined }),
@@ -154,7 +156,7 @@ function Progress({ run }: { run: Run }) {
     <div className="rounded-md border bg-card p-4">
       <p aria-live="polite" className="font-medium">{text}</p>
       <div role="progressbar" aria-label="Pages checked" aria-valuemin={0} aria-valuemax={run.pagesTotal || 1} aria-valuenow={run.pagesChecked} className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
-        <motion.div className="h-full origin-left bg-primary" initial={false} animate={{ scaleX: share }} />
+        <motion.div className="h-full origin-left bg-brand" initial={false} animate={{ scaleX: share }} />
       </div>
       {run.current && <p className="mt-2 truncate text-sm text-muted-foreground">{run.current.replace(' · ', ': ')}</p>}
       {slow && run.state === 'queued' && <p className="mt-2 text-sm text-warning">This is taking a while. All workers may be busy, or none is running.</p>}
@@ -280,7 +282,7 @@ function Setup({ run }: { run: Run }) {
       <dl className="divide-y text-sm">
         {rows.map(([label, value]) => <div key={label} className="grid gap-1 px-4 py-2.5 sm:grid-cols-[12rem_1fr]"><dt className="text-muted-foreground">{label}</dt><dd className="break-words">{value}</dd></div>)}
       </dl>
-      <p className="border-t px-4 py-3 text-sm"><Link className="text-primary underline-offset-4 hover:underline" href={`/projects/${run.projectId}?tab=map`}>See the site map</Link></p>
+      <p className="border-t px-4 py-3 text-sm"><Link className="text-brand underline-offset-4 hover:underline" href={`/projects/${run.projectId}?tab=map`}>See the site map</Link></p>
     </Panel>
   );
 }

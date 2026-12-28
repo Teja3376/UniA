@@ -36,7 +36,7 @@ export default function SettingsPage() {
           <Panel title="Name">
             <form className="flex flex-wrap items-end gap-3 p-4" onSubmit={(event) => { event.preventDefault(); rename.mutate(String(new FormData(event.currentTarget).get('name'))); }}>
               <Field className="max-w-sm"><FieldLabel htmlFor="name">Workspace name</FieldLabel><Input id="name" name="name" defaultValue={workspace.name} maxLength={100} required /></Field>
-              <Button type="submit" disabled={rename.isPending}>Save changes</Button>
+              <Button type="submit" loading={rename.isPending}>Save changes</Button>
               <FormError error={rename.error} />
             </form>
           </Panel>
@@ -71,7 +71,7 @@ function Members() {
                     ? <Choice label={`Role of ${name}`} className="w-72 max-w-full" value={member.role} onChange={(role) => changeRole.mutate({ userId: member.userId, role })} options={ROLE_OPTIONS} />
                     : <span>{ROLE_OPTIONS.find((r) => r.value === member.role)?.label}</span>}
                   {(can('owner') || self) && (
-                    <Confirm trigger={<Button size="sm" variant="ghost">{self ? 'Leave' : 'Remove'}</Button>} title={self ? `Leave ${workspace.name}?` : `Remove ${name}?`} action={self ? 'Leave workspace' : 'Remove member'} onConfirm={() => remove.mutate(member.userId)}>
+                    <Confirm trigger={<Button size="sm" variant="destructive">{self ? 'Leave' : 'Remove'}</Button>} title={self ? `Leave ${workspace.name}?` : `Remove ${name}?`} action={self ? 'Leave workspace' : 'Remove member'} onConfirm={() => remove.mutate(member.userId)}>
                       {self ? 'You lose access right away and need a new invitation to come back.' : 'They lose access right away. What they made stays.'}
                     </Confirm>
                   )}
@@ -98,7 +98,7 @@ function Invite() {
           <FieldLabel htmlFor="invite-role">Invite someone as</FieldLabel>
           <Choice id="invite-role" value={role} onChange={setRole} options={ROLE_OPTIONS.filter((r) => r.value !== 'owner' && (r.value !== 'admin' || can('owner')))} />
         </Field>
-        <Button disabled={invite.isPending} onClick={() => invite.mutate()}>Create invitation link</Button>
+        <Button loading={invite.isPending} onClick={() => invite.mutate()}>Create invitation link</Button>
       </div>
       <FormError error={invite.error} />
       {link && invite.data && (
@@ -120,7 +120,7 @@ function Activity() {
   return (
     <Panel title="Activity" actions={<span className="text-sm text-muted-foreground">Last 200 events</span>}>
       {!data ? <div className="p-4">{error ? <ErrorState error={error} retry={() => void refetch()} /> : <Loading rows={3} />}</div> : data.length === 0 ? <p className="p-4 text-sm text-muted-foreground">Nothing yet.</p> : (
-        <ul className="max-h-[32rem] divide-y overflow-y-auto text-sm">
+        <ul tabIndex={0} aria-label="Recent activity" className="max-h-[32rem] divide-y overflow-y-auto text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset">
           {data.map((event) => (
             <li key={event.id} className="grid gap-x-4 px-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto]">
               <span className="break-words"><span className="font-medium">{readable(event.action)}</span>{event.detail && `: ${event.detail}`}</span>

@@ -30,20 +30,20 @@ export default function SuitePage({ id }: { id: string }) {
   const toggle = useSave(({ caseId, enabled }: { caseId: string; enabled: boolean }) => api.patch(`/cases/${caseId}`, { enabled }));
   if (!suite || !project) return error ? <ErrorState error={error} retry={() => void refetch()} /> : <Loading />;
   const editable = atLeast(project.role, 'editor') && !project.archivedAt;
-  const add = editable && <CaseDialog suiteId={id} trigger={<Button variant="outline">Add test case</Button>} />;
+  const add = editable && <CaseDialog suiteId={id} trigger={<Button variant="secondary">Add test case</Button>} />;
 
   return (
     <>
       <PageHeader
         title={suite.name}
-        back={{ href: `/projects/${suite.projectId}?tab=suites`, label: project.name }}
+        parents={[{ href: '/projects', label: 'Projects' }, { href: `/projects/${suite.projectId}?tab=suites`, label: project.name }]}
         description={<>{suite.description && <p>{suite.description}</p>}<p>Automatic checks: {suite.kinds.map((k) => KINDS[k].label).join(', ') || 'none'}. {suite.modules.length > 0 ? `Modules: ${suite.modules.join(', ')}.` : 'Whole site.'}</p></>}
         actions={editable && (
           <>
-            <Confirm trigger={<Button variant="ghost">Delete</Button>} title={`Delete ${suite.name}?`} action="Delete suite" onConfirm={() => removeSuite.mutate()}>
+            <Confirm trigger={<Button variant="destructive">Delete</Button>} title={`Delete ${suite.name}?`} action="Delete suite" onConfirm={() => removeSuite.mutate()}>
               Its test cases and schedules are deleted too. Results of past runs stay.
             </Confirm>
-            <SuiteDialog projectId={suite.projectId} suite={suite} trigger={<Button variant="outline" className="bg-card">Edit</Button>} />
+            <SuiteDialog projectId={suite.projectId} suite={suite} trigger={<Button variant="secondary">Edit</Button>} />
             <Button asChild><Link href={`/runs/new?environment=${project.environments[0]?.id}&suite=${id}`}>Run suite</Link></Button>
           </>
         )}
@@ -64,8 +64,8 @@ export default function SuitePage({ id }: { id: string }) {
                   <label className="flex h-8 items-center gap-2 text-sm"><Switch checked={testCase.enabled} disabled={!editable} onCheckedChange={(enabled) => toggle.mutate({ caseId: testCase.id, enabled })} />{testCase.enabled ? 'On' : 'Off'}</label>
                   {editable && (
                     <>
-                      <CaseDialog suiteId={id} testCase={testCase} trigger={<Button size="sm" variant="outline">Edit</Button>} />
-                      <Confirm trigger={<Button size="sm" variant="ghost">Delete</Button>} title={`Delete ${testCase.name}?`} action="Delete test case" onConfirm={() => removeCase.mutate(testCase.id)}>Results of past runs stay.</Confirm>
+                      <CaseDialog suiteId={id} testCase={testCase} trigger={<Button size="sm" variant="secondary">Edit</Button>} />
+                      <Confirm trigger={<Button size="sm" variant="destructive">Delete</Button>} title={`Delete ${testCase.name}?`} action="Delete test case" onConfirm={() => removeCase.mutate(testCase.id)}>Results of past runs stay.</Confirm>
                     </>
                   )}
                 </div>

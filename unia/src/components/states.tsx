@@ -24,7 +24,7 @@ export function ErrorState({ error, retry }: { error: unknown; retry?: () => voi
       <AlertTitle>This didn’t load</AlertTitle>
       <AlertDescription>
         <p>{getErrorMessage(error)}</p>
-        {retry && <Button size="sm" variant="outline" className="mt-2" onClick={retry}>Try again</Button>}
+        {retry && <Button size="sm" variant="warning" className="mt-2" onClick={retry}>Try again</Button>}
       </AlertDescription>
     </Alert>
   );

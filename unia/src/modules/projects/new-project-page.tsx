@@ -21,7 +21,7 @@ export default function NewProjectPage() {
   );
   return (
     <>
-      <PageHeader title="New project" back={{ href: '/projects', label: 'Projects' }} description="Say what to test and what UniA is allowed to do there. Next, you choose the checks for the first run." />
+      <PageHeader title="New project" parents={[{ href: '/projects', label: 'Projects' }]} description="Say what to test and what UniA is allowed to do there. Next, you choose the checks for the first run." />
       <Panel className="max-w-2xl p-5">
         <form
           className="grid gap-6"
@@ -33,7 +33,7 @@ export default function NewProjectPage() {
           <FieldGroup><Field><FieldLabel htmlFor="name">Project name</FieldLabel><Input id="name" name="name" maxLength={100} required autoFocus /></Field></FieldGroup>
           <EnvironmentFields />
           <FormError error={create.error} />
-          <div><Button type="submit" disabled={create.isPending}>Create project</Button></div>
+          <div><Button type="submit" loading={create.isPending}>Create project</Button></div>
         </form>
       </Panel>
     </>

@@ -89,7 +89,7 @@ export default function OverviewPage() {
           {plural(totals.runs, 'run')} in the last {days} days across {plural(totals.projects, 'project')}{totals.averageSeconds !== null && `, ${formatDuration(totals.averageSeconds)} on average`}.
         </p>
         {runs && runs.items.length > 0 && (
-          <Panel title="Latest runs" actions={<Link href="/runs" className="text-sm text-primary underline-offset-4 hover:underline">All runs</Link>}><RunsTable runs={runs.items} /></Panel>
+          <Panel title="Latest runs" actions={<Link href="/runs" className="text-sm text-brand underline-offset-4 hover:underline">All runs</Link>}><RunsTable runs={runs.items} /></Panel>
         )}
       </div>
     </>

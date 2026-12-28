@@ -30,7 +30,7 @@ function Accept() {
         <h1 className="text-2xl font-semibold tracking-tight">{token ? 'Join a UniA workspace' : 'This invitation link is incomplete'}</h1>
         <p>{token ? 'Someone invited you to see and work on their website tests.' : 'Copy the whole link from the message you received and open it again.'}</p>
         <FormError error={accept.error} />
-        {token && <Button disabled={accept.isPending} onClick={() => accept.mutate()}>Join workspace</Button>}
+        {token && <Button loading={accept.isPending} onClick={() => accept.mutate()}>Join workspace</Button>}
       </div>
     </main>
   );

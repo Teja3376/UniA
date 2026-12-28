@@ -6,6 +6,7 @@ import { useState, type ReactNode } from 'react';
 
 import { Choice } from '@/components/choice';
 import { FormError } from '@/components/states';
+import { IconButton } from '@/components/icon-button';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
@@ -81,9 +82,9 @@ function CaseForm({ suiteId, testCase, onDone }: { suiteId: string; testCase?: T
                       {spec.needs !== 'value' && <Input aria-label={`Step ${index + 1} target`} className="min-w-32 flex-1" placeholder={spec.example} value={step.target ?? ''} maxLength={200} required onChange={(e) => change(step.key, { target: e.target.value })} />}
                       {spec.needs !== 'target' && <Input aria-label={`Step ${index + 1} value`} className="min-w-32 flex-1" placeholder={spec.needs === 'both' ? 'Text to type' : spec.example} value={step.value ?? ''} maxLength={1000} required={spec.needs !== 'both'} onChange={(e) => change(step.key, { value: e.target.value })} />}
                       <span className="ml-auto flex">
-                        <Button type="button" size="icon" variant="ghost" aria-label={`Move step ${index + 1} up`} disabled={index === 0} onClick={() => move(index, index - 1)}><ArrowUp aria-hidden /></Button>
-                        <Button type="button" size="icon" variant="ghost" aria-label={`Move step ${index + 1} down`} disabled={index === steps.length - 1} onClick={() => move(index, index + 1)}><ArrowDown aria-hidden /></Button>
-                        <Button type="button" size="icon" variant="ghost" aria-label={`Remove step ${index + 1}`} disabled={steps.length === 1} onClick={() => setSteps(steps.filter((s) => s.key !== step.key))}><X aria-hidden /></Button>
+                        <IconButton label={`Move step ${index + 1} up`} icon={<ArrowUp aria-hidden />} disabled={index === 0} onClick={() => move(index, index - 1)} />
+                        <IconButton label={`Move step ${index + 1} down`} icon={<ArrowDown aria-hidden />} disabled={index === steps.length - 1} onClick={() => move(index, index + 1)} />
+                        <IconButton label={`Remove step ${index + 1}`} icon={<X aria-hidden />} disabled={steps.length === 1} onClick={() => setSteps(steps.filter((s) => s.key !== step.key))} />
                       </span>
                     </div>
                   </motion.li>
@@ -91,12 +92,12 @@ function CaseForm({ suiteId, testCase, onDone }: { suiteId: string; testCase?: T
               })}
             </AnimatePresence>
           </ol>
-          <div><Button type="button" size="sm" variant="outline" disabled={steps.length >= 50} onClick={() => setSteps([...steps, { action: 'click', key: Math.max(...steps.map((s) => s.key)) + 1 }])}>Add step</Button></div>
+          <div><Button type="button" size="sm" variant="secondary" disabled={steps.length >= 50} onClick={() => setSteps([...steps, { action: 'click', key: Math.max(...steps.map((s) => s.key)) + 1 }])}>Add step</Button></div>
           <p className="text-sm text-warning">Don’t type passwords here: everyone in the workspace can read steps. Save a sign-in on the environment instead.</p>
         </FieldSet>
       </FieldGroup>
       <FormError error={save.error} />
-      <DialogFooter><Button type="submit" disabled={save.isPending}>{testCase ? 'Save changes' : 'Add test case'}</Button></DialogFooter>
+      <DialogFooter><Button type="submit" loading={save.isPending}>{testCase ? 'Save changes' : 'Add test case'}</Button></DialogFooter>
     </form>
   );
 }

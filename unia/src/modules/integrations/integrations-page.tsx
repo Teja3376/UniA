@@ -47,7 +47,7 @@ function ApiKeys() {
     <Panel title="API keys">
       <form className="flex items-end gap-3 p-4" onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
         <Field><FieldLabel htmlFor="key-name">What the key is for</FieldLabel><Input id="key-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="GitHub Actions" maxLength={100} required /></Field>
-        <Button type="submit" disabled={create.isPending}>Create key</Button>
+        <Button type="submit" loading={create.isPending}>Create key</Button>
       </form>
       <div className="px-4"><FormError error={create.error} /></div>
       {create.data && (
@@ -66,7 +66,7 @@ function ApiKeys() {
                 <p className="text-muted-foreground">{key.revokedAt ? `Revoked ${formatDate(key.revokedAt)}` : key.lastUsedAt ? `Last used ${formatDate(key.lastUsedAt)}` : `Created ${formatDate(key.createdAt)}, not used yet`}</p>
               </div>
               {!key.revokedAt && (
-                <Confirm trigger={<Button size="sm" variant="outline">Revoke</Button>} title={`Revoke ${key.name}?`} action="Revoke key" onConfirm={() => revoke.mutate(key.id)}>Pipelines that use it stop working right away.</Confirm>
+                <Confirm trigger={<Button size="sm" variant="destructive">Revoke</Button>} title={`Revoke ${key.name}?`} action="Revoke key" onConfirm={() => revoke.mutate(key.id)}>Pipelines that use it stop working right away.</Confirm>
               )}
             </li>
           ))}

@@ -54,7 +54,7 @@ export function SuiteDialog({ projectId, suite, trigger, onSaved }: {
             </Field>
           </FieldGroup>
           <FormError error={save.error} />
-          <DialogFooter><Button type="submit" disabled={save.isPending}>{suite ? 'Save changes' : 'Create suite'}</Button></DialogFooter>
+          <DialogFooter><Button type="submit" loading={save.isPending}>{suite ? 'Save changes' : 'Create suite'}</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

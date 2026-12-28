@@ -1,20 +1,22 @@
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { Breadcrumbs, type Crumb } from '@/components/breadcrumbs';
 import { cn } from '@/lib/utils';
 
 interface HeaderProps {
   title: ReactNode;
-  back?: { href: string; label: string };
+  // The pages above this one. `current` names this page when the title is not plain text.
+  parents?: Crumb[];
+  current?: string;
   description?: ReactNode;
   actions?: ReactNode;
 }
 
-export function PageHeader({ title, back, description, actions }: HeaderProps) {
+export function PageHeader({ title, parents, current, description, actions }: HeaderProps) {
   return (
     <header className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
-        {back && <Link href={back.href} className="mb-1 inline-block text-sm text-primary underline-offset-4 hover:underline">{back.label}</Link>}
+        {parents && <Breadcrumbs parents={parents} current={current ?? String(title)} />}
         <h1 className="text-2xl font-semibold tracking-tight text-balance break-words">{title}</h1>
         {description && <div className="mt-1 max-w-[75ch] text-sm break-words text-muted-foreground">{description}</div>}
       </div>

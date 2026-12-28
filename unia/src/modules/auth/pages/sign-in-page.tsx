@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 
-import { Mark } from '@/components/app-shell';
+import { Mark } from '@/components/shell-frame';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -50,7 +50,7 @@ export default function SignInPage() {
               {isNew && <FieldDescription>At least 8 characters.</FieldDescription>}
             </Field>
             {error && <p role="alert" className="text-sm text-fail">{error}</p>}
-            <Button type="submit" disabled={pending}>{isNew ? 'Create account' : 'Sign in'}</Button>
+            <Button type="submit" loading={pending}>{isNew ? 'Create account' : 'Sign in'}</Button>
             <Button type="button" variant="link" onClick={() => { setMode(isNew ? 'sign-in' : 'sign-up'); setError(null); }}>
               {isNew ? 'I already have an account' : 'Create an account'}
             </Button>
