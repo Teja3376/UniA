@@ -57,7 +57,7 @@ export default function OverviewPage() {
         <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <Panel
             title={openFailures.length === 0 ? 'Nothing is failing' : `${plural(totals.openFailures, 'check')} failing now`}
-            actions={<span className="text-sm text-muted-foreground">From the latest run of each environment and suite</span>}
+            actions={<span className="text-sm text-muted-foreground">Until a newer run checks them again</span>}
           >
             {openFailures.length === 0 ? (
               <p className="flex items-center gap-2 p-4 text-sm"><CircleCheck aria-hidden className="size-4 text-pass" />{totals.runs === 0 ? 'No runs in this period. Start one to find out.' : 'The latest runs passed.'}</p>

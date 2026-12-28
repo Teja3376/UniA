@@ -199,9 +199,36 @@ describe('with a worker', { concurrency: 4 }, () => {
     const { base, items } = (await user('GET', `/runs/${second}/compare`)).body;
     assert.equal(base.id, first);
     assert.deepEqual(items.map((i: any) => [i.name, i.change]), [['Wrong text', 'fixed']]);
-    // Fixed in the latest run of the suite, so it is no longer an open failure.
-    const { openFailures } = (await user('GET', `/organizations/${org}/overview`)).body;
-    assert.ok(!openFailures.some((f: any) => f.name === 'Wrong text'));
+  });
+
+  test('a failure stays open until something checks it again', async () => {
+    const mine = (await user('POST', '/organizations', { name: 'Open failures' })).body.id;
+    const made = (await user('POST', `/organizations/${mine}/projects`, {
+      name: 'Shop', environment: { name: 'Test', type: 'staging', baseUrl: await serve(fixtureSite().handler), authorized: true, safety: 'interactive' },
+    })).body;
+    const environmentId = made.environments[0].id;
+    const suiteId = (await user('POST', `/projects/${made.id}/suites`, { name: 'Journey' })).body.id;
+    const testCase = (await user('POST', `/suites/${suiteId}/cases`, { name: 'Refund', steps: [{ action: 'goto', value: '/orders' }, { action: 'expect_url', value: '/nowhere' }] })).body.id;
+    const finish = async (input: object) => {
+      const id = await start({ environmentId, ...input });
+      const run = await reach(id);
+      assert.equal(run.state, 'finished', run.error);
+      return id;
+    };
+    const open = async () => (await user('GET', `/organizations/${mine}/overview`)).body.openFailures.map((f: any) => f.name).sort();
+
+    await finish({ kinds: ['button'], modules: ['orders'] });
+    assert.deepEqual(await open(), ['Export']);
+    await finish({ suiteId });
+    const narrow = await finish({ kinds: ['page'], modules: ['orders'] });
+    assert.deepEqual(await open(), ['Export', 'Refund'], 'a run without buttons or test cases clears neither');
+
+    await user('PATCH', `/cases/${testCase}`, { steps: [{ action: 'goto', value: '/orders' }] });
+    await finish({ suiteId });
+    assert.deepEqual(await open(), ['Export']);
+    // As if that run had checked buttons and the broken one was gone.
+    await db.query(`UPDATE runs SET config = jsonb_set(config, '{kinds}', '["page","button"]') WHERE id = $1`, [narrow]);
+    assert.deepEqual(await open(), []);
   });
 
   test('a schedule starts one run, and says why when the site needs a person', async () => {

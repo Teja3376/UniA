@@ -249,17 +249,26 @@ export class RunsService {
        ${scope} AND r.state = 'finished' GROUP BY 1 ORDER BY 1`,
       [organizationId, days],
     );
-    // What is broken now: failures in the latest finished run of each environment and suite. They are kept
-    // apart because a small suite says nothing about pages only a full run visits.
+    // What is broken now. A failure stays until a newer run looks again: the same check ran, or that kind of
+    // check ran on that page and the page loaded. So a narrower run never hides a problem it did not test.
+    // shortcut: looks back 90 days; keep a table of open failures when workspaces outgrow this query.
     const openFailures = await this.db.query(
-      `WITH latest AS (
-         SELECT DISTINCT ON (r.environment_id, r.suite_id) r.id, p.name AS project, e.name AS environment
+      `WITH recent AS (
+         SELECT r.id, r.environment_id, r.suite_id, r.config, r.created_at, p.name AS project, e.name AS environment
          FROM runs r JOIN environments e ON e.id = r.environment_id JOIN projects p ON p.id = r.project_id
-         WHERE p.organization_id = $1 AND p.archived_at IS NULL AND r.state = 'finished'
-         ORDER BY r.environment_id, r.suite_id, r.created_at DESC)
-       SELECT c.id, c.run_id AS "runId", c.kind, c.name, c.url, c.viewport, c.module, l.project AS "projectName",
-              l.environment AS "environmentName", count(*) OVER ()::int AS total
-       FROM latest l JOIN check_results c ON c.run_id = l.id AND c.status = 'fail' ORDER BY c.created_at DESC LIMIT 8`,
+         WHERE p.organization_id = $1 AND p.archived_at IS NULL AND r.state = 'finished' AND r.created_at > now() - interval '90 days')
+       SELECT c.id, c.run_id AS "runId", c.kind, c.name, c.url, c.viewport, c.module, r.project AS "projectName",
+              r.environment AS "environmentName", count(*) OVER ()::int AS total
+       FROM recent r JOIN check_results c ON c.run_id = r.id AND c.status = 'fail'
+       WHERE NOT EXISTS (
+           SELECT 1 FROM recent n JOIN check_results x ON x.run_id = n.id
+           WHERE n.environment_id = r.environment_id AND n.created_at > r.created_at AND (
+             (c.kind = 'test' AND x.kind = 'test' AND x.name = c.name AND x.status <> 'skip' AND n.suite_id = r.suite_id)
+             OR (c.kind <> 'test' AND x.kind = c.kind AND x.url = c.url AND x.name = c.name AND x.viewport = c.viewport AND x.status <> 'skip')
+             OR (c.kind <> 'test' AND x.kind = 'page' AND x.url = c.url AND x.status = 'pass' AND n.config->'kinds' ? c.kind)))
+         AND (c.kind <> 'test' OR EXISTS (SELECT 1 FROM test_cases t WHERE t.suite_id = r.suite_id AND t.name = c.name AND t.enabled))
+         AND NOT EXISTS (SELECT 1 FROM pages g WHERE g.environment_id = r.environment_id AND g.path = c.url AND g.excluded AND c.kind <> 'test')
+       ORDER BY c.created_at DESC LIMIT 8`,
       [organizationId],
     );
     const modules = await this.db.query(

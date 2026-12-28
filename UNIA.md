@@ -137,35 +137,43 @@ People sign in with Neon Auth. The API accepts only JWTs signed by a key in `AUT
 |---|---|
 | Viewer | Read everything except keys and activity |
 | Editor | Also start, answer and cancel runs; edit projects, suites and schedules |
-| Admin | Also invite people, manage API keys, rename the workspace, see activity |
-| Owner | Also change roles and remove people |
+| Admin | Also invite people, manage API keys, rename the workspace, see activity, archive projects, delete environments |
+| Owner | Also change roles, remove people and invite admins. The last owner can't step down |
 
 Someone outside a workspace gets 404, so ids reveal nothing. A member whose role is too low gets 403. The dashboard hides buttons, but the server decides.
 
-Invitations are single-use links that expire. The secret comes after `#`, so it doesn't reach server logs. Only hashes of invitation tokens and API keys are stored.
+Invitations are single-use links that expire after 7 days. The secret comes after `#`, so it doesn't reach server logs. Only hashes of invitation tokens and API keys are stored.
 
 ## 7. Database
 
-| Table | Holds |
-|---|---|
-| `organizations` | Workspaces; `imported` marks the one holding older data |
-| `organization_members` | Person, role |
-| `organization_invitations` | Hashed token, role, expiry |
-| `api_keys` | Hashed CI keys, last use, revoked |
-| `audit_events` | Who did what |
-| `projects` | Name, description, archived date |
-| `environments` | Address, type, safety, excluded paths, limits, encrypted sign-in, who confirmed permission |
-| `pages` | The site map: path, module, excluded |
-| `test_suites`, `test_cases` | Saved checks and steps |
-| `schedules` | Frequency, time, time zone, next run |
-| `runs` | State, configuration copy, counts, worker and heartbeat |
-| `check_results` | One row per check, with evidence |
+All ids are `uuid`; dates are `timestamptz`. `?` means nullable. Columns are snake_case in the database and camelCase in code. Every table with `id` also has `created_at`, except `pages`.
 
-Rules in the database itself: a production environment can never be interactive, and roles, states and limits are constrained.
+| Table | Columns |
+|---|---|
+| `organizations` | id, name, imported (marks the workspace holding older data) |
+| `organization_members` | organization_id + user_id (key), email?, role `owner/admin/editor/viewer`, created_at |
+| `organization_invitations` | id, organization_id, role (not owner), token_hash, created_by, expires_at, accepted_at? |
+| `api_keys` | id, organization_id, name, prefix, key_hash, created_by, last_used_at?, revoked_at? |
+| `audit_events` | id, organization_id, actor, action, resource_type, resource_id?, detail? |
+| `projects` | id, organization_id, name, description, archived_at? |
+| `environments` | id, project_id, name (unique per project), type `development/staging/production`, base_url, safety `inspect/interactive`, excluded_paths text[], max_pages (25), max_depth (3), login_encrypted?, authorized_by?, authorized_at? |
+| `pages` | id, environment_id + path (unique), title, module, module_locked (a person chose the module), excluded, first_seen_at, last_seen_at |
+| `test_suites` | id, project_id, name, description, kinds text[], modules text[], updated_at |
+| `test_cases` | id, suite_id, name, description, priority `low/medium/high/critical`, enabled, steps jsonb, version, updated_at |
+| `schedules` | id, project_id, environment_id, suite_id?, name, frequency `daily/weekly`, weekday (0 = Sunday), time_of_day, timezone, enabled, next_run_at?, last_run_id?, last_error?, created_by |
+| `runs` | id, project_id, environment_id, suite_id?, trigger `manual/schedule/ci`, created_by?, commit_sha?, start_url, max_pages, max_depth, config jsonb, state, selected_modules?, worker_id?, heartbeat_at?, current?, modules jsonb?, auth_page?, pause_id?, pages_total, pages_checked, passed, failed, skipped, error?, warning?, started_at?, finished_at? |
+| `run_inputs` | pause_id, run_id, ciphertext: an encrypted answer to a pause, deleted when read |
+| `check_results` | id, run_id, module, url (path), kind, name, viewport, status `pass/fail/skip`, expected, actual, screenshot?, classification?, evidence jsonb? |
+
+`runs.config` is `{ kinds, safety, modules, excludedPaths }`, copied when the run starts so later edits don't change it. `evidence` is `{ console: string[], requests: string[] }`. `classification` is one of `application, authentication, network, timeout, test, inconclusive`.
+
+The database itself refuses an interactive production environment. Deleting a parent deletes its children, with one exception: runs stay when their suite is deleted.
 
 ## 8. API
 
-All paths start with `/api/v1`. Errors look like `{ statusCode, message, errors? }`. Limits: 600 requests a minute, 20 run starts a minute.
+All paths start with `/api/v1`. Every error has the format in section 8.3. Limits: 600 requests a minute, 20 run starts a minute, and at most 10 active runs per workspace.
+
+### 8.1 Routes
 
 | Area | Routes |
 |---|---|
@@ -182,6 +190,68 @@ All paths start with `/api/v1`. Errors look like `{ statusCode, message, errors?
 | CI, with an API key | `POST /ci/runs`, `GET /ci/runs/:id` |
 
 A saved sign-in can be replaced or deleted, never read back.
+
+### 8.2 Request bodies and queries
+
+`?` means optional. Unknown fields are rejected.
+
+| Route | Body or query |
+|---|---|
+| Create or rename a workspace | `{ name }` (1-100) |
+| Invitation | `{ role }`: viewer, editor or admin. Returns `{ token, expiresAt }` once |
+| Accept invitation | `{ token }` |
+| Change role | `{ role }` |
+| API key | `{ name }`. The key is returned once |
+| Create project | `{ name, description?, environment }` |
+| Update project | `{ name?, description?, archived? }` |
+| Environment | `{ name, type, baseUrl, authorized: true, safety?, excludedPaths?, maxPages? (1-500), maxDepth? (0-10) }`. Address and type can't be changed later |
+| Saved sign-in | `{ email, password }` |
+| Page | `{ excluded?, module? }` |
+| Suite | `{ name, description?, kinds?, modules? }` |
+| Test case | `{ name, description?, priority?, enabled?, steps }` with 1-50 steps |
+| Schedule | `{ name, environmentId, suiteId?, frequency, weekday?, timeOfDay: "06:30", timezone: "Asia/Kolkata", enabled? }` |
+| Start a run | `{ environmentId, suiteId? , kinds?, modules?, maxPages?, maxDepth? }`. Leave out `modules` to choose after discovery; `[]` tests everything |
+| List runs | `?projectId&suiteId&state&page=1&limit=25` (limit up to 100) |
+| Overview | `?days=30` (1-365) |
+| Results | `?status&kind&module&page=1&limit=50` (limit up to 500) |
+| Compare | `?with=<run id>`; by default the previous finished run of the same environment and suite |
+| Files | `?path=` `summary.html`, `failures.xlsx`, `results.json` or `shots/<uuid>.png`. Returns `{ url }` |
+| Answer sign-in | `{ email, password }` or `{ otp }` (3-12 letters or digits) |
+| Choose modules | `{ modules }`, at least one |
+| CI run | `{ environmentId, suiteId?, commitSha? }` with `Authorization: Bearer <key>` |
+
+A test step is `{ action, target?, value? }`:
+
+| Action | Needs | Does |
+|---|---|---|
+| `goto` | value | Opens a path on the same site |
+| `click` | target | Clicks a button, link or tab by its visible name |
+| `fill` | target, value | Fills a field found by label or placeholder |
+| `expect_text` | value | The text is visible |
+| `expect_visible` | target | A button, field or text is visible |
+| `expect_url` | value | The address contains it |
+
+### 8.3 Responses and errors
+
+- Lists of runs and results: `{ items, total, page, limit }`.
+- One run: its columns except the worker's own, plus `projectName, environmentName, environmentType, suiteName, role, queuedAhead` and `moduleResults: [{ module, passed, failed, skipped }]`.
+- Compare: `{ base: { id, createdAt } | null, items: [{ kind, url, name, viewport, module, actual, change }] }`, where `change` is `broken, new_check_failing, still_failing` or `fixed`.
+- Overview: `{ days, totals, trend: [{ day, passed, failed }], openFailures, modules }`. Pass rate is passed / (passed + failed).
+- CI: `{ id, state, done, ok, passed, failed, skipped, error }`. `ok` is true when the run finished with no failures.
+
+```json
+{
+  "statusCode": 400,
+  "error": "bad_request",
+  "message": "Text safe to show to a person",
+  "requestId": "uuid, also in the server log for 5xx",
+  "path": "/api/v1/runs",
+  "timestamp": "ISO date",
+  "errors": { "field": ["only for validation errors"] }
+}
+```
+
+409 means the state moved on, for example someone else already answered the pause. 429 means too many requests.
 
 ## 9. Run states
 
@@ -215,7 +285,62 @@ queued → running → finalizing → finished
 | Buttons | Errors after a click, interactive only |
 | Test cases | Your saved steps |
 
+### 10.1 Discovery
+
+- Starts at the environment address and follows `<a href>` links breadth first until the page or depth limit.
+- Skips other origins, downloads, links such as `mailto:`, excluded paths, and links named like a dangerous action or containing "logout".
+- Merges the pages into the site map. Pages a person switched off are not tested.
+
+### 10.2 Modules
+
+- A module is the first path part after the prefix all pages share. With everything under `/dashboard`, `/dashboard/users` belongs to `users`.
+- The home page is module `/`. Suite and schedule choices use module names.
+- A module a person typed is kept in later runs.
+
+### 10.3 Signing in to the tested site
+
+- A visible password field means a sign-in page. UniA uses the saved sign-in once, or pauses and asks. Runs without a person stop with a message to save a sign-in.
+- After submitting, a code screen is recognised by four or more one-character boxes, a short numeric field, or words such as "code" beside a matching field. Then the run pauses for the code.
+- If a sign-in or code screen is still showing afterwards, the run fails.
+- A sign-in page seen later is recorded as skipped, not asked again.
+
+### 10.4 How each check decides
+
+**Page loads:** fails on a load error, status 400 or higher, an empty page, or an uncaught script error. If loading itself errors, no other check runs on that page.
+
+**API calls:** each fetch or XHR call seen on the page must return 200-399.
+
+**Layout:** fails when the page scrolls sideways or a main button sits off screen at 390, 768 or 1440 px. Map areas are ignored.
+
+**Accessibility:** one failure per broken rule, or one pass when none is found.
+
+**Buttons:** up to 10 clicks a page. Skips disabled buttons, dangerous names and buttons that submit a form. Fails if the click fails or causes an uncaught error.
+
+**Form fields:** up to 20 a page; forms are never submitted. Each value is typed and the page's own validation is read (native validity, `aria-invalid`, or a new visible error message).
+
+| Field | Must be refused | Must be accepted |
+|---|---|---|
+| email | empty (if required), `abc` | `name@example.com` |
+| number | `abc` | `1` |
+| tel | `abc` | `0501234567` |
+| url | `abc` | `https://example.com` |
+| password (required or with a minimum length) | `123` | `12345678` |
+| text, textarea (required) | empty | `Test` |
+| checkbox, radio (required) | unchecked | checked |
+| select (required, with an empty option) | empty option | first real option |
+| code-like (numeric or 4-8 characters) | letters | digits |
+
+Optional fields with no rule are recorded as skipped.
+
+**Test cases:** steps run in order and stop at the first problem. One result per case. A step that would leave the site or use a dangerous name is skipped, as are click and fill steps under safe inspection.
+
+### 10.5 Reports
+
 Each run can produce `summary.html`, `failures.xlsx`, `results.json` and a screenshot per failure. Downloads use short-lived signed links.
+
+### 10.6 Failing now
+
+The overview lists failures nobody has rechecked. A failure is cleared when the same check runs again, or when the same kind of check ran on that page and the page loaded. A narrower run never clears what it didn't test. Switching a page off in the site map removes its failures. Only the last 90 days count.
 
 ## 11. Dashboard
 
@@ -230,13 +355,29 @@ Each run can produce `summary.html`, `failures.xlsx`, `results.json` and a scree
 
 The recurring visual is the **check strip**: one mark per check, tall red for failed, short green for passed, hollow for skipped. Colour is never the only signal. Light and dark themes exist, and animation stops for people who ask for reduced motion.
 
-Conventions: use shadcn components from `components/ui`; send changes through `useSave`; send requests through `lib/http-client`; use sentence case and plain words.
+### Conventions
+
+**Both:** strict TypeScript, imports through `@/`, code grouped by feature under `modules/`, comments that say why, `// shortcut: <limit>, <when to upgrade>` for known limits, no TypeScript enums.
+
+**Backend:**
+- Controllers stay thin; services do the work; every body and query is a class-validator DTO.
+- Every resource goes through `AccessService` before it is read or changed. Never query by an id alone.
+- Schema changes are migrations. `synchronize` stays off, and the app never migrates by itself.
+- Only `BrowserService` starts browsers, only `StorageService` talks to storage, only `SecretBox` encrypts.
+- Crawler rules are generic: no site-specific names, routes or messages.
+- Never log, store in plain text or return sign-in details. No Playwright traces, because they record them.
+
+**Frontend:**
+- Files in `app/` only render a page from `modules/`.
+- Use shadcn components from `components/ui`. Tabs switch panels; `Segmented` filters.
+- Send changes through `useSave` and requests through `lib/http-client`. Types in `modules/*/api.ts` mirror the backend by hand, so change both.
+- Motion shows what changed (navigation, progress, new checks, pauses, step order), never decoration.
+- Sentence case and plain words.
 
 ## 12. Known limits
 
 Not built: public landing page, AI features, billing, single sign-on, API-description import and API testing, Jira and Slack, visual comparison with a baseline, video, Firefox and WebKit, proof of domain ownership, automatic deletion of old files, performance checks, encryption key rotation.
 
-- "Failing now" uses the latest finished run of each environment and suite. A run limited to a few modules therefore replaces a wider one there.
 - Rate limits are counted per API process.
 - One encryption key covers all saved sign-ins.
 - Automated accessibility rules find only part of the real problems.
@@ -250,7 +391,7 @@ The `Workspace` migration keeps every site, run and result, but changes tables. 
 1. Back up the database, or create a Neon branch, and stop the old API.
 2. Set `SECRETS_KEY`, `AUTH_ISSUER` and `AUTH_AUDIENCE` in the backend, and `NEXT_PUBLIC_API_URL` in the dashboard.
 3. Run `npm run migration:run`. Runs that were active are marked failed.
-4. Start the API, the worker and the dashboard.
-5. Older sites sit in a workspace called "Imported" that nobody can see. Run `npm run claim -- <user-id> [email]` to give it an owner.
+4. Start the API, the worker and the dashboard, and sign in once.
+5. Older sites sit in a workspace called "Imported" that nobody can see. Find your id with `SELECT user_id, email FROM organization_members;`, then run `npm run claim -- <user-id> [email]`.
 
-Older sites become projects with one environment called "Default", set to production and safe inspection.
+Older sites become projects with one environment called "Default", set to production and safe inspection. Field and button checks need a separate staging or development environment, because an environment's type can't be changed.
